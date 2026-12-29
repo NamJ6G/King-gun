@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Đấu súng thẻ bài</title>
+<style>
+  body { margin:0; background:#24304a; color:#fff6dd; font:16px system-ui,sans-serif; text-align:center }
+  canvas { width:100%; max-width:960px; background:#9fd8e8; touch-action:none }
+  input, button { font:inherit; padding:8px 14px; margin:4px; border-radius:8px; border:2px solid #24304a }
+  #cards button { width:200px; height:110px; background:#ffd75e }
+</style>
+<div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
+<div id="msg">A/D di chuyển, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn</div>
+<div id="cards"></div>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+const $ = id => document.getElementById(id);
+const g = $('c').getContext('2d');
+const colors = ['#ff6b57', '#5b6ee1'];
+const input = { t:'input', left:false, right:false, jump:false, dash:false, fire:false, mx:0, my:0 };
+let ws, map = [], state, me = 0;
+const send = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+$('join').onclick = () => {
+  if (ws) ws.close();
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => send({ t:'join', room:$('code').value.trim() || '1' });
+  ws.onclose = () => $('msg').textContent = 'Mất kết nối. Bấm "Vào phòng" để thử lại.';
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'you') me = m.id;
+    if (m.t === 'msg') { $('msg').textContent = m.text; $('cards').replaceChildren(); }
+    if (m.t === 'state') state = m;
+    if (m.t === 'round') {
+      map = m.map; $('cards').replaceChildren();
+      $('msg').textContent = 'Bạn là màu ' + (me ? 'xanh' : 'đỏ') + '. Chuẩn bị!';
+    }
+    if (m.t === 'pick') {
+      $('msg').textContent = 'Bạn thua vòng này. Chọn 1 thẻ:';
+      $('cards').replaceChildren(...m.cards.map(([name, desc], i) => {
+        const b = document.createElement('button');
+        b.textContent = name + ': ' + desc;
+        b.onclick = () => send({ t:'pick', i });
+        return b;
+      }));
+    }
+    if (m.t === 'over') {
+      $('msg').textContent = (m.win === me ? 'Bạn thắng trận! ' : 'Bạn thua trận. ') + m.score.join(' - ');
+      const b = document.createElement('button');
+      b.textContent = 'Đấu lại';
+      b.onclick = () => send({ t:'again' });
+      $('cards').replaceChildren(b);
+    }
+  };
+  $('join').blur();
+};
+
+const keys = { KeyA:'left', KeyD:'right', KeyW:'jump', Space:'jump', ShiftLeft:'dash' };
+const key = down => e => {
+  if (e.target.tagName === 'INPUT' || !keys[e.code]) return;
+  e.preventDefault(); input[keys[e.code]] = down; send(input);
+};
+onkeydown = key(true);
+onkeyup = key(false);
+$('c').onpointermove = $('c').onpointerdown = e => {
+  const r = $('c').getBoundingClientRect();
+  input.mx = (e.clientX - r.left) * 960 / r.width;
+  input.my = (e.clientY - r.top) * 540 / r.height;
+  if (e.type === 'pointerdown') input.fire = true;
+  send(input);
+};
+onpointerup = () => { input.fire = false; send(input); };
+onblur = () => { for (const k of Object.values(keys)) input[k] = false; input.fire = false; send(input); };
+
+const circle = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+
+function draw() {
+  requestAnimationFrame(draw);
+  g.clearRect(0, 0, 960, 540);
+  g.fillStyle = '#4f9a5a';
+  map.forEach(b => g.fillRect(...b));
+  if (!state) return;
+  state.b.forEach(([x, y, r, o]) => circle(x, y, r, colors[o]));
+  state.p.forEach((p, i) => {
+    g.globalAlpha = p.inv ? 0.4 : 1;
+    circle(p.x, p.y, p.r, colors[i]);
+    for (const dx of [-6, 6]) {
+      circle(p.x + dx, p.y - 4, 5, '#fff');
+      circle(p.x + dx + Math.cos(p.a) * 2, p.y - 4 + Math.sin(p.a) * 2, 2.5, '#222');
+    }
+    g.strokeStyle = '#333'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(p.x, p.y + 6);
+    g.lineTo(p.x + Math.cos(p.a) * (p.r + 14), p.y + 6 + Math.sin(p.a) * (p.r + 14)); g.stroke();
+    g.globalAlpha = 1;
+    g.fillStyle = '#333'; g.fillRect(p.x - 25, p.y - p.r - 14, 50, 6);
+    g.fillStyle = colors[i]; g.fillRect(p.x - 25, p.y - p.r - 14, 50 * Math.max(0, p.hp / p.max), 6);
+    g.font = 'bold 18px system-ui'; g.textAlign = i ? 'right' : 'left';
+    g.fillText('Thắng: ' + p.score, i ? 945 : 15, 26);
+    g.font = '13px system-ui';
+    p.cards.forEach((c, n) => g.fillText(c, i ? 945 : 15, 46 + n * 16));
+  });
+}
+draw();
+</script>
+</html>
