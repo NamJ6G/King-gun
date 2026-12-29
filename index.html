@@ -18,9 +18,23 @@ const g = $('c').getContext('2d');
 const colors = ['#ff6b57', '#5b6ee1'];
 const input = { t:'input', left:false, right:false, jump:false, dash:false, fire:false, mx:0, my:0 };
 let ws, map = [], state, me = 0;
+let audio, shown = [], got = 0;
+function beep(from, to, time, type = 'square', vol = 0.06) {
+  if (!audio) return;
+  const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + time);
+  v.gain.setValueAtTime(vol, t);
+  v.gain.exponentialRampToValueAtTime(0.001, t + time);
+  o.connect(v).connect(audio.destination);
+  o.start(t); o.stop(t + time);
+}
 const send = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
 
 $('join').onclick = () => {
+  audio = audio || new AudioContext();
+  audio.resume();
   if (ws) ws.close();
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   ws.onopen = () => send({ t:'join', room:$('code').value.trim() || '1' });
@@ -29,9 +43,18 @@ $('join').onclick = () => {
     const m = JSON.parse(e.data);
     if (m.t === 'you') me = m.id;
     if (m.t === 'msg') { $('msg').textContent = m.text; $('cards').replaceChildren(); }
-    if (m.t === 'state') state = m;
+    if (m.t === 'state') {
+      if (state) {
+        if (m.b.length > state.b.length) beep(500, 120, 0.09);
+        if (m.p.some((p, i) => p.hp < state.p[i].hp)) beep(180, 50, 0.15, 'sawtooth', 0.12);
+      }
+      state = m; got = performance.now();
+    }
+    if (m.t === 'pick') beep(300, 80, 0.6, 'triangle', 0.15);
+    if (m.t === 'msg' && m.text.startsWith('Bạn thắng')) beep(400, 900, 0.4, 'triangle', 0.15);
+    if (m.t === 'over') beep(m.win === me ? 500 : 250, m.win === me ? 1200 : 60, 0.8, 'triangle', 0.15);
     if (m.t === 'round') {
-      map = m.map; $('cards').replaceChildren();
+      map = m.map; state = null; shown = []; beep(600, 800, 0.2, 'sine', 0.12); $('cards').replaceChildren();
       $('msg').textContent = 'Bạn là màu ' + (me ? 'xanh' : 'đỏ') + '. Chuẩn bị!';
     }
     if (m.t === 'pick') {
@@ -54,10 +77,14 @@ $('join').onclick = () => {
   $('join').blur();
 };
 
+let lastAim = 0, last = 0;
 const keys = { KeyA:'left', KeyD:'right', KeyW:'jump', Space:'jump', ShiftLeft:'dash' };
 const key = down => e => {
   if (e.target.tagName === 'INPUT' || !keys[e.code]) return;
-  e.preventDefault(); input[keys[e.code]] = down; send(input);
+  e.preventDefault();
+  if (down && !e.repeat && keys[e.code] === 'jump') beep(250, 500, 0.1, 'sine', 0.1);
+  if (down && !e.repeat && keys[e.code] === 'dash') beep(900, 200, 0.15, 'triangle', 0.1);
+  input[keys[e.code]] = down; send(input);
 };
 onkeydown = key(true);
 onkeyup = key(false);
@@ -65,7 +92,10 @@ $('c').onpointermove = $('c').onpointerdown = e => {
   const r = $('c').getBoundingClientRect();
   input.mx = (e.clientX - r.left) * 960 / r.width;
   input.my = (e.clientY - r.top) * 540 / r.height;
+  const now = performance.now();
   if (e.type === 'pointerdown') input.fire = true;
+  else if (now - lastAim < 33) return;
+  lastAim = now;
   send(input);
 };
 onpointerup = () => { input.fire = false; send(input); };
@@ -73,14 +103,19 @@ onblur = () => { for (const k of Object.values(keys)) input[k] = false; input.fi
 
 const circle = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 
-function draw() {
+function draw(now = 0) {
   requestAnimationFrame(draw);
+  const ease = 1 - Math.exp(-(now - last) / 35), ahead = Math.min(0.05, Math.max(0, now - got) / 1000);
+  last = now;
   g.clearRect(0, 0, 960, 540);
   g.fillStyle = '#4f9a5a';
   map.forEach(b => g.fillRect(...b));
   if (!state) return;
-  state.b.forEach(([x, y, r, o]) => circle(x, y, r, colors[o]));
-  state.p.forEach((p, i) => {
+  state.b.forEach(([x, y, r, o, vx, vy]) => circle(x + vx * ahead, y + vy * ahead, r, colors[o]));
+  state.p.forEach((t, i) => {
+    const s = shown[i] || (shown[i] = { x: t.x, y: t.y });
+    s.x += (t.x - s.x) * ease; s.y += (t.y - s.y) * ease;
+    const p = { ...t, x: s.x, y: s.y };
     g.globalAlpha = p.inv ? 0.4 : 1;
     circle(p.x, p.y, p.r, colors[i]);
     for (const dx of [-6, 6]) {

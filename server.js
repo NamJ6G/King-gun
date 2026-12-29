@@ -185,7 +185,7 @@ setInterval(() => {
     if (room.phase === 'play' && frame % 2 === 0) all(room, { t: 'state',
       p: room.p.map(p => ({ x: p.x, y: p.y, a: p.angle || 0, r: p.s.r, hp: p.health,
         max: p.s.hp, inv: p.inv > 0, score: p.score, cards: p.cards })),
-      b: room.bullets.map(b => [b.x, b.y, b.r, b.o]) });
+      b: room.bullets.map(b => [b.x, b.y, b.r, b.o, b.vx, b.vy]) });
   }
 }, 1000 * DT);
 
