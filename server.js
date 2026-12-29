@@ -7,9 +7,9 @@ const W = 960, H = 540, DT = 1 / 60, WIN = 5;
 
 // Mỗi bản đồ là danh sách bục [x, y, rộng, cao]
 const MAPS = [
-  [[0,510,960,30],[180,390,180,18],[600,390,180,18],[390,270,180,18]],
-  [[0,510,300,30],[660,510,300,30],[360,400,240,18],[100,280,160,18],[700,280,160,18]],
-  [[0,510,960,30],[460,330,40,180],[150,350,170,18],[640,350,170,18],[330,200,300,18]],
+  [[0,510,960,30],[150,400,200,18],[610,400,200,18],[370,295,220,18]],
+  [[0,510,300,30],[660,510,300,30],[380,430,200,18],[180,325,200,18],[580,325,200,18],[380,220,200,18]],
+  [[0,510,960,30],[455,430,50,80],[170,400,180,18],[610,400,180,18],[330,295,300,18]],
 ];
 
 // Thêm thẻ mới: chỉ cần thêm một dòng [tên, mô tả, hàm đổi chỉ số]
@@ -32,7 +32,7 @@ const CARDS = [
   ['Tí hon', 'Người nhỏ lại, -15 máu', s => { s.r *= 0.75; s.hp -= 15; }],
 ];
 
-const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:560, jumps:1, bounce:0,
+const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:680, jumps:1, bounce:0,
   count:1, size:5, bspeed:700, steal:0, regen:0, dashCd:1.2, grav:600, r:18 });
 
 const rooms = new Map();
@@ -43,10 +43,11 @@ function startRound(room) {
   room.map = Math.floor(Math.random() * MAPS.length);
   room.bullets = [];
   room.phase = 'play';
-  room.wait = 1.5;
+  room.wait = 0.8;
+  room.round = (room.round || 0) + 1;
   room.p.forEach((p, i) => Object.assign(p, { x: i ? 880 : 80, y: 470, vx: 0, vy: 0,
     health: p.s.hp, shot: 0, dash: 0, inv: 0, left: p.s.jumps, held: false }));
-  all(room, { t: 'round', map: MAPS[room.map] });
+  all(room, { t: 'round', map: MAPS[room.map], n: room.round });
 }
 
 function newMatch(room) {
@@ -80,19 +81,11 @@ function update(room) {
     p.shot -= DT; p.dash -= DT; p.inv -= DT;
     p.health = Math.min(s.hp, p.health + s.regen * DT);
     const dir = (k.right ? 1 : 0) - (k.left ? 1 : 0);
-    if (k.dash && p.dash <= 0) { p.dash = s.dashCd; p.inv = 0.25; p.vx = (dir || (i ? -1 : 1)) * 900; }
-    if (p.inv <= 0) p.vx = dir * s.speed;
-    if (k.jump && !p.held && p.left > 0) { p.vy = -s.jump; p.left--; }
-    p.held = k.jump;
-    p.vy += 1500 * DT;
-
-    p.x = Math.max(s.r, Math.min(W - s.r, p.x + p.vx * DT));
-    for (const b of map) if (hitRect(p.x, p.y, s.r, b))
-      p.x = p.vx > 0 ? b[0] - s.r : b[0] + b[2] + s.r;
-    p.y += p.vy * DT;
-    for (const b of map) if (hitRect(p.x, p.y, s.r, b)) {
-      if (p.vy > 0) { p.y = b[1] - s.r; p.left = s.jumps; } else p.y = b[1] + b[3] + s.r;
-      p.vy = 0;
+    if (k.dash && p.dash <= 0) { p.dash = s.dashCd; p.inv = 0.25; }
+    // Vị trí do máy người chơi tính để bấm là đi ngay
+    if (k.rd === room.round && Number.isFinite(k.x) && Number.isFinite(k.y)) {
+      p.x = Math.max(s.r, Math.min(W - s.r, k.x));
+      p.y = k.y;
     }
     if (p.y > H + 50) p.health = 0;
 
@@ -158,6 +151,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 4 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
@@ -184,7 +178,7 @@ setInterval(() => {
     update(room);
     if (room.phase === 'play' && frame % 2 === 0) all(room, { t: 'state',
       p: room.p.map(p => ({ x: p.x, y: p.y, a: p.angle || 0, r: p.s.r, hp: p.health,
-        max: p.s.hp, inv: p.inv > 0, score: p.score, cards: p.cards })),
+        max: p.s.hp, inv: p.inv > 0, sp: p.s.speed, jp: p.s.jump, jn: p.s.jumps, dc: p.s.dashCd, score: p.score, cards: p.cards })),
       b: room.bullets.map(b => [b.x, b.y, b.r, b.o, b.vx, b.vy]) });
   }
 }, 1000 * DT);
