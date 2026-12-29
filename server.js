@@ -6,10 +6,20 @@ const { WebSocketServer } = require('ws');
 const W = 960, H = 540, DT = 1 / 60, WIN = 5;
 
 // Mỗi bản đồ là danh sách bục [x, y, rộng, cao]
+// [x, y, rộng, cao, 1 nếu là bẫy gai]
 const MAPS = [
-  [[0,510,960,30],[150,400,200,18],[610,400,200,18],[370,295,220,18]],
-  [[0,510,300,30],[660,510,300,30],[380,430,200,18],[180,325,200,18],[580,325,200,18],[380,220,200,18]],
-  [[0,510,960,30],[455,430,50,80],[170,400,180,18],[610,400,180,18],[330,295,300,18]],
+  // vực giữa
+  [[0,510,340,30],[620,510,340,30],[420,420,120,18],[180,400,130,18],[650,400,130,18],[390,295,180,18]],
+  // ba đảo
+  [[0,510,220,30],[370,470,220,70],[740,510,220,30],[210,385,110,18],[640,385,110,18],[420,345,120,18]],
+  // thùng chắn đạn
+  [[0,510,960,30],[250,430,60,80],[650,430,60,80],[455,390,50,120],[90,390,110,18],[760,390,110,18],[300,300,110,18],[550,300,110,18]],
+  // bẫy gai
+  [[0,510,960,30],[290,498,110,12,1],[560,498,110,12,1],[430,420,100,18],[180,400,120,18],[660,400,120,18],[360,305,240,18]],
+  // cột đá trên vực
+  [[0,510,230,30],[730,510,230,30],[310,440,80,100],[570,440,80,100],[445,360,70,18],[140,390,100,18],[720,390,100,18]],
+  // tường treo
+  [[0,510,960,30],[465,240,30,190],[150,400,160,18],[650,400,160,18],[280,295,110,18],[570,295,110,18],[430,498,100,12,1]],
 ];
 
 // Thêm thẻ mới: chỉ cần thêm một dòng [tên, mô tả, hàm đổi chỉ số]
@@ -40,7 +50,7 @@ const send = (ws, m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
 const all = (room, m) => room.p.forEach(p => p && send(p.ws, m));
 
 function startRound(room) {
-  room.map = Math.floor(Math.random() * MAPS.length);
+  room.map = ((room.map ?? -1) + 1 + Math.floor(Math.random() * (MAPS.length - 1))) % MAPS.length;
   room.bullets = [];
   room.phase = 'play';
   room.wait = 0.8;
@@ -88,6 +98,7 @@ function update(room) {
       p.y = k.y;
     }
     if (p.y > H + 50) p.health = 0;
+    for (const b of map) if (b[4] && p.inv <= 0 && hitRect(p.x, p.y, s.r, b)) p.health -= 60 * DT;
 
     p.angle = Math.atan2(k.my - p.y, k.mx - p.x);
     if (k.fire && p.shot <= 0) {
@@ -151,7 +162,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 4 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 5 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
