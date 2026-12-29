@@ -18,15 +18,21 @@
   .deck i { display:inline-block; width:56px; height:80px; margin:6px; border-radius:8px; background:#ffd75e; border:4px solid #c2452f; animation:bob 1s infinite alternate }
   .deck i:nth-child(2) { animation-delay:.25s } .deck i:nth-child(3) { animation-delay:.5s }
   @keyframes bob { to { transform:translateY(-16px) rotate(6deg) } }
+  #cards { position:absolute; inset:0; z-index:2; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:2%; background:#1d1b3ae6; border-radius:14px; overflow:auto }
+  #cards:empty { display:none }
+  #cards button.card { width:28%; height:auto; min-height:55%; display:flex; flex-direction:column; justify-content:center; gap:14px; padding:8px; border:5px solid #c2452f; border-radius:16px; transition:transform .15s }
+  #cards button.card:hover { transform:translateY(-12px) scale(1.04) }
+  .card b { font-size:clamp(15px,2.6vw,26px); color:#c2452f }
+  .card span { font-size:clamp(12px,1.8vw,17px); font-weight:normal }
 </style>
 <div id="msg">Nhập mã phòng để bắt đầu</div>
-<div id="cards"></div>
 <div id="stage">
   <canvas id="c" width="960" height="540"></canvas>
+  <div id="cards"></div>
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 5</div>
+    <div>Bản 6</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -89,7 +95,9 @@ $('join').onclick = () => {
       $('msg').textContent = 'Bạn thua vòng này. Chọn 1 thẻ:';
       $('cards').replaceChildren(...m.cards.map(([name, desc], i) => {
         const b = document.createElement('button');
-        b.textContent = name + '\n\n' + desc;
+        const title = document.createElement('b'), info = document.createElement('span');
+        title.textContent = name; info.textContent = desc;
+        b.className = 'card'; b.append(title, info);
         b.onclick = () => send({ t:'pick', i });
         return b;
       }));
@@ -127,12 +135,10 @@ function step() {
   my.vy += 1500 * dt;
   const hit = ([a, b, w, h]) => my.x + r > a && my.x - r < a + w && my.y + r > b && my.y - r < b + h;
   my.x = Math.max(r, Math.min(960 - r, my.x + my.vx * dt));
-  for (const p of map) if (!p[4] && p[3] > 20 && hit(p)) my.x = my.vx > 0 ? p[0] - r : p[0] + p[2] + r;
-  const feet = my.y + r;
+  for (const p of map) if (!p[4] && hit(p)) my.x = my.vx > 0 ? p[0] - r : p[0] + p[2] + r;
   my.y = Math.min(700, my.y + my.vy * dt);
   for (const p of map) {
-    // bục mỏng: nhảy xuyên từ dưới lên, chỉ đứng được từ trên xuống
-    if (p[4] || !hit(p) || (p[3] <= 20 && (my.vy < 0 || feet > p[1] + 1))) continue;
+    if (p[4] || !hit(p)) continue;
     if (my.vy > 0) { my.y = p[1] - r; my.left = s.jn; } else my.y = p[1] + p[3] + r;
     my.vy = 0;
   }
@@ -250,7 +256,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#14122a'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 5, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 480, 20);
+  g.fillText('Web bản 6, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 480, 20);
 }
 draw();
 </script>

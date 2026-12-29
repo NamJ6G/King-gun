@@ -43,7 +43,7 @@ const CARDS = [
 ];
 
 const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:680, jumps:1, bounce:0,
-  count:1, size:5, bspeed:700, steal:0, regen:0, dashCd:1.2, grav:600, r:18 });
+  count:1, size:5, bspeed:1100, steal:0, regen:0, dashCd:1.2, grav:600, r:18 });
 
 const rooms = new Map();
 const send = (ws, m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
@@ -162,7 +162,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 5 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 6 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
