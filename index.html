@@ -32,7 +32,7 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 11</div>
+    <div>Bản 12</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -81,7 +81,11 @@ $('join').onclick = () => {
         const before = new Set(state.b.map(b => b[6])), after = new Set(m.b.map(b => b[6]));
         for (const [x, y, , o, vx, vy, id] of m.b) if (!before.has(id)) {
           beep(700, 60, 0.12, 'square', 0.09); kick[o] = 8;
-          burst(x, y, '#ffd75e', 5, vx / 200, vy / 200);
+          // đạn hiện ra ở đầu nòng đang vẽ trên màn hình, rồi nhập dần vào đường bay thật
+          const t = m.p[o], at = o === me && my ? my : shown[o] || t;
+          const gx = at.x + Math.cos(t.a) * (t.r + 14), gy = at.y + 7 + Math.sin(t.a) * (t.r + 14);
+          off.set(id, [gx - x, gy - y]);
+          burst(gx, gy, '#ffd75e', 5, vx / 200, vy / 200);
           if (o === me) shake = Math.max(shake, 4);
         }
         for (const [x, y, , o, , , id] of state.b) if (!after.has(id)) burst(x, y, colors[o], 8);
@@ -98,7 +102,7 @@ $('join').onclick = () => {
     if (m.t === 'msg' && m.text.startsWith('Bạn thắng')) beep(400, 900, 0.4, 'triangle', 0.15);
     if (m.t === 'over') beep(m.win === me ? 500 : 250, m.win === me ? 1200 : 60, 0.8, 'triangle', 0.15);
     if (m.t === 'round') {
-      $('menu').hidden = true; boxes = []; input.rd = m.n; input.x = me ? 1200 : 80; input.y = 650; my = { x: input.x, y: 650, vx: 0, vy: 0, left: 1, dash: 0, inv: 0 }; live = true; freeze = performance.now() + 800; bits = []; map = m.map; state = null; shown = []; beep(600, 800, 0.2, 'sine', 0.12); $('cards').replaceChildren();
+      $('menu').hidden = true; boxes = []; off.clear(); input.rd = m.n; input.x = me ? 1200 : 80; input.y = 650; my = { x: input.x, y: 650, vx: 0, vy: 0, left: 1, dash: 0, inv: 0 }; live = true; freeze = performance.now() + 800; bits = []; map = m.map; state = null; shown = []; beep(600, 800, 0.2, 'sine', 0.12); $('cards').replaceChildren();
       $('msg').textContent = 'Bạn là màu ' + (me ? 'xanh' : 'đỏ') + '. Chuẩn bị!';
     }
     if (m.t === 'pick') {
@@ -184,6 +188,7 @@ setInterval(() => send({ t:'ping', at: performance.now() }), 1000);
 
 const kick = [0, 0];
 let boxes = [];
+const off = new Map();
 function burst(x, y, c, n, dx = 0, dy = 0) {
   while (n--) bits.push({ x, y, c, vx: dx + Math.random() * 6 - 3, vy: dy + Math.random() * 6 - 4, life: 18 });
 }
@@ -268,8 +273,10 @@ function draw(now = 0) {
       g.strokeStyle = '#8a5a3b'; g.lineWidth = 5;
       g.beginPath(); g.moveTo(x + 7, y + 7); g.lineTo(x + w - 7, y + hh - 7); g.stroke();
     }
-    state.b.forEach(([x, y, r, o, vx, vy]) => {
-      x += vx * ahead; y += vy * ahead;
+    state.b.forEach(([x, y, r, o, vx, vy, id]) => {
+      const d = off.get(id) || [0, 0];
+      x += vx * ahead + d[0]; y += vy * ahead + d[1];
+      d[0] *= 0.88; d[1] *= 0.88;
       g.shadowColor = colors[o]; g.shadowBlur = 14; g.strokeStyle = colors[o]; g.lineWidth = r * 1.8; g.lineCap = 'round';
       g.beginPath(); g.moveTo(x, y); g.lineTo(x - vx * 0.045, y - vy * 0.045); g.stroke();
       circle(x, y, r, '#fff6c0'); g.shadowBlur = 0;
@@ -317,7 +324,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 11, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 12, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>
