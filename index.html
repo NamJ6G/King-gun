@@ -32,10 +32,10 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 12</div>
+    <div>Bản 15</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
-    <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
+    <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, chuột trái bắn, chuột phải hoặc E chặn đòn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
   </div>
 </div>
 <button id="back">Về menu</button>
@@ -43,7 +43,7 @@
 const $ = id => document.getElementById(id);
 const g = $('c').getContext('2d');
 const colors = ['#ff6b57', '#5b6ee1'];
-const input = { t:'input', left:false, right:false, jump:false, dash:false, fire:false, mx:0, my:0 };
+const input = { t:'input', left:false, right:false, jump:false, dash:false, block:false, fire:false, mx:0, my:0 };
 let ws, map = [], state, me = 0;
 let audio, shown = [], got = 0, muted = false, bits = [], shake = 0;
 function beep(from, to, time, type = 'square', vol = 0.06) {
@@ -73,6 +73,8 @@ $('join').onclick = () => {
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'you') me = m.id;
+    if (m.t === 'push' && my) { my.vx = m.vx; my.vy = m.vy; my.inv = 0.25; }
+    if (m.t === 'tp' && my) my.x = Math.max(18, Math.min(1262, my.x + m.dx));
     if (['msg', 'round', 'pick', 'over'].includes(m.t)) $('wait').hidden = !(m.t === 'msg' && m.text.startsWith('Bạn thắng'));
     if (m.t === 'pong') { ping = Math.round(performance.now() - m.at); sv = m.v; }
     if (m.t === 'msg') { $('msg').textContent = m.text; $('cards').replaceChildren(); }
@@ -142,7 +144,6 @@ function step() {
   const s = state.p[me], dt = 1 / 60, r = s.r;
   my.dash -= dt; my.inv -= dt;
   const dir = input.right - input.left;
-  if (input.dash && my.dash <= 0) { my.dash = s.dc; my.inv = 0.25; my.vx = (dir || (me ? -1 : 1)) * 900; }
   if (my.inv <= 0) my.vx = dir * s.sp;
   if (input.jump && !my.held && my.left > 0) { my.vy = -s.jp; my.left--; }
   my.held = input.jump;
@@ -193,12 +194,11 @@ function burst(x, y, c, n, dx = 0, dy = 0) {
   while (n--) bits.push({ x, y, c, vx: dx + Math.random() * 6 - 3, vy: dy + Math.random() * 6 - 4, life: 18 });
 }
 
-const keys = { KeyA:'left', KeyD:'right', KeyW:'jump', Space:'jump', ShiftLeft:'dash' };
+const keys = { KeyA:'left', KeyD:'right', KeyW:'jump', Space:'jump', KeyE:'block' };
 const key = down => e => {
   if (e.target.tagName === 'INPUT' || !keys[e.code]) return;
   e.preventDefault();
   if (down && !e.repeat && keys[e.code] === 'jump') beep(250, 500, 0.1, 'sine', 0.1);
-  if (down && !e.repeat && keys[e.code] === 'dash') beep(900, 200, 0.15, 'triangle', 0.1);
   input[keys[e.code]] = down; send(input);
 };
 onkeydown = key(true);
@@ -208,12 +208,13 @@ $('c').onpointermove = $('c').onpointerdown = e => {
   input.mx = (e.clientX - r.left) * 1280 / r.width;
   input.my = (e.clientY - r.top) * 720 / r.height;
   const now = performance.now();
-  if (e.type === 'pointerdown') input.fire = true;
+  if (e.type === 'pointerdown') input[e.button === 2 ? 'block' : 'fire'] = true;
   else if (now - lastAim < 33) return;
   lastAim = now;
   send(input);
 };
-onpointerup = () => { input.fire = false; send(input); };
+$('c').oncontextmenu = e => e.preventDefault();
+onpointerup = () => { input.fire = input.block = false; send(input); };
 onblur = () => { for (const k of Object.values(keys)) input[k] = false; input.fire = false; send(input); };
 
 const circle = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
@@ -273,6 +274,9 @@ function draw(now = 0) {
       g.strokeStyle = '#8a5a3b'; g.lineWidth = 5;
       g.beginPath(); g.moveTo(x + 7, y + 7); g.lineTo(x + w - 7, y + hh - 7); g.stroke();
     }
+    for (const [x, y, r, o, kind] of state.z) {
+      g.globalAlpha = 0.25; circle(x, y, r, kind === 1 ? '#6fdc7a' : kind === 2 ? '#a45ee0' : colors[o]); g.globalAlpha = 1;
+    }
     state.b.forEach(([x, y, r, o, vx, vy, id]) => {
       const d = off.get(id) || [0, 0];
       x += vx * ahead + d[0]; y += vy * ahead + d[1];
@@ -306,8 +310,11 @@ function draw(now = 0) {
       circle(12, 2, 5, colors[i]);
       g.restore();
       g.globalAlpha = 1;
+      if (t.blk) { g.strokeStyle = '#9fe8ff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, r + 9, 0, 7); g.stroke(); }
+      if (t.saw) for (let n = 0; n < 3; n++) circle(x + Math.cos(now / 150 + n * 2.1) * 75, y + Math.sin(now / 150 + n * 2.1) * 75, 11, '#e8ecf5');
+      for (let n = 0; n < Math.min(12, t.ammo); n++) circle(x - 24 + n * 7, y + r + 14, 2.5, '#ffd75e');
       box(x - 27, y - r - 17, 54, 9, 4, '#14122a');
-      box(x - 25, y - r - 15, 50 * Math.max(0, t.hp / t.max), 5, 2, colors[i]);
+      box(x - 25, y - r - 15, 50 * Math.max(0, Math.min(1, t.hp / t.max)), 5, 2, colors[i]);
       g.fillStyle = '#fff';
       g.textAlign = 'center'; g.font = 'bold 13px system-ui';
       if (i === me) g.fillText('Bạn', x, y - r - 22);
@@ -324,7 +331,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 12, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 15, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>

@@ -19,28 +19,139 @@ const MAPS = [
     o: [['r',640,60,270]] },
 ];
 
-// Thêm thẻ mới: chỉ cần thêm một dòng [tên, mô tả, hàm đổi chỉ số]
-const CARDS = [
-  ['Trâu bò', '+40 máu', s => s.hp += 40],
-  ['Đạn nặng', '+12 sát thương, bắn chậm hơn', s => { s.dmg += 12; s.cd *= 1.2; }],
-  ['Chân gió', '+20% tốc độ', s => s.speed *= 1.2],
-  ['Lò xo', '+15% lực nhảy', s => s.jump *= 1.15],
-  ['Nhảy đôi', 'Thêm 1 lần nhảy trên không', s => s.jumps++],
-  ['Tay nhanh', 'Bắn nhanh hơn 30%', s => s.cd *= 0.7],
-  ['Đạn nảy', 'Đạn nảy thêm 2 lần', s => s.bounce += 2],
-  ['Chùm đạn', '+2 viên, mỗi viên yếu hơn', s => { s.count += 2; s.dmg *= 0.6; }],
-  ['Đạn to', 'Đạn to hơn, +5 sát thương', s => { s.size += 4; s.dmg += 5; }],
-  ['Siêu tốc', 'Đạn bay nhanh hơn 40%', s => s.bspeed *= 1.4],
-  ['Hút máu', 'Hồi 30% sát thương gây ra', s => s.steal += 0.3],
-  ['Hồi phục', '+4 máu mỗi giây', s => s.regen += 4],
-  ['Lướt liên tục', 'Lướt hồi nhanh hơn 35%', s => s.dashCd *= 0.65],
-  ['Đạn lửng', 'Đạn không rơi', s => s.grav = 0],
-  ['Đại bác', 'Sát thương x1.6, hồi đạn x1.5', s => { s.dmg *= 1.6; s.cd *= 1.5; }],
-  ['Tí hon', 'Người nhỏ lại, -15 máu', s => { s.r *= 0.75; s.hp -= 15; }],
-];
+// [tên, mô tả, chỉ số]; khóa có dấu * là nhân, còn lại là cộng
+const CARDS = `Đếm ngược bóng tối|Đứng yên để tạo khiên bóng tối|shadow:1
+Mưa đạn|Bắn nhiều đạn cùng lúc|count:4 spread:0.08 ammo:5 dmg*:0.3 reload:0.25
+Đạn to|Đạn lớn hơn|size:5 reload:0.25
+Thả bom|Chặn: thả bom nhỏ|bombs:3 hp*:1.3 blockCd:0.25
+Đạn nảy|Nảy thêm 2 lần|bounce:2 dmg*:1.25 reload:0.25
+Cận chiến|+200 máu 3 giây sau khi gây sát thương|temp:200
+Bắn tỏa|Như súng săn|count:4 spread:0.15 ammo:5 dmg*:0.4 reload:0.25
+Liên thanh|Bắn liên tiếp|burst:2 ammo:3 dmg*:0.4 reload:0.25
+Tính toán kỹ|Rất mạnh, rất chậm|dmg*:2 cd*:2.5 reload:0.5
+Truy đuổi|Chạy về phía địch nhanh 60%|chase:0.6 hp*:1.3
+Hơi lạnh|Địch ở gần bị chậm|cold:1 hp*:1.25
+Đạn làm chậm|Trúng làm chậm|slow:1.5 reload:0.25
+Hợp nhất sức mạnh|Sát thương x2, ít đạn|dmg*:2 ammo:-2 reload:0.5
+Đạn choáng|Trúng làm choáng|stun:0.4 reload:0.25
+Phân tán sát thương|Mất máu từ từ|defer:1 hp*:1.5
+Người bảo vệ|Hồi chặn nhanh|blockCd*:0.7 hp*:1.3
+Khế ước máu|Tốn máu để bắn rất nhanh|blood:10 cd*:0.2 ammo:9 boom:40 reload:0.25
+Đạn khoan|Xuyên tường một đoạn|pierce:1 reload:0.25
+Phản hồi phòng thủ|Chặn thêm lần thứ hai|echo:0.7 hp*:1.3 blockCd:0.25
+Xung điện từ|Chặn: làm chậm quanh mình|emp:1 hp*:1.3 blockCd:0.25
+Cường hóa|Chặn trúng đạn: phát sau mạnh|empower:1 blockCd:0.25
+Đạn nổ|Nổ khi va chạm|boom:80 cd*:2 reload:0.25
+Cầu lửa nhanh|Đạn cực nhanh|bspeed*:3.5 cd*:1.5 reload:0.25
+Phi thẳng|Đạn nhanh, nạp nhanh|bspeed*:2 reload*:0.7 grav:-600
+Sóng băng|Chặn: làm chậm địch gần|frost:1 hp*:1.3 blockCd:0.25
+Pháo thủ thủy tinh|Sát thương x2, máu giảm nửa|dmg*:2 hp*:0.5 reload:0.25
+Đạn lớn dần|Bay xa càng đau|dist:1 reload:0.25
+Trường hồi phục|Chặn: tạo vùng hồi máu|healzone:1 hp*:1.3 blockCd:0.25
+Đạn truy đuổi|Tự đuổi đối thủ|homing:4 dmg*:0.75 cd*:1.5 reload:0.25
+Cơ thể khổng lồ|+80% máu|hp*:1.8
+Hút mục tiêu|Chặn: kéo địch lại|pull:1 hp*:1.5 blockCd:0.25
+Hút máu bằng đạn|Đạn hút máu|steal:0.75 hp*:1.3
+Hút sinh lực|Hút máu địch ở gần|drain:8 hp*:1.25
+Siêu nảy|Nảy thêm 5 lần|bounce:5 dmg*:0.85 reload:0.5
+Áp đảo|Chặn: gây 15% máu tối đa|crush:0.15 hp*:1.3 blockCd:0.25
+Đạn ký sinh|Gây độc và hút máu|poison:8 steal:0.5 hp*:1.25 dmg*:1.25 reload:0.25
+Phượng hoàng|Hồi sinh 1 lần|revive:1 hp*:0.65
+Đạn độc|Gây độc 3 giây|poison:12 ammo:-1 dmg*:1.7 reload*:0.7
+Kiên trì hoàn hảo|Thêm 400 máu đầu vòng|perfect:400
+Nạp đạn nhanh|Nạp nhanh hơn 70%|reload*:0.3
+Đạn tốc độ cao|Đạn bay nhanh|bspeed*:2.5 reload:0.25
+Khóa mục tiêu|Chặn: tự bắn địch ở gần|lock:1 hp*:1.3 blockCd:0.25
+Ánh sáng bức xạ|Nạp đạn phát sóng sát thương|rad:15 hp*:1.3
+Làm mới phòng thủ|Gây sát thương hồi chặn|refresh:1
+Đạn điều khiển|Lái đạn bằng chuột|remote:6 bspeed*:0.6 reload:0.25
+Nảy tốc độ|Nảy và bắn nhanh hơn|bounce:2 cd*:0.8 reload:0.25
+Lưỡi cưa|Chặn: cưa xoay quanh mình|saws:3 hp*:1.3 blockCd:0.25
+Thu thập đạn|Gây sát thương thì nạp đầy đạn|scavenge:1 reload:0.5
+Lao tới|Chặn: lao tới rồi chặn tiếp|charge:1 blockCd:0.25
+Lá chắn tự động|Hết đạn tự chặn|autoblock:1 reload:0.5 blockCd:0.5
+Sóng xung kích|Chặn: đẩy địch ra xa|wave:1 hp*:1.5 blockCd:0.25
+Phá phòng thủ|Chặn: địch gần không chặn được|silence:3 hp*:1.25 blockCd:0.25
+Đạn lách|Đạn lách qua mặt đất|avoid:3 reload:0.25
+Phun đạn|Bắn cực nhanh|cd*:0.1 ammo:12 dmg*:0.25 reload:0.25
+Trường điện|Chặn: vùng điện gây chậm|static:1 blockCd:0.25
+Đạn vững|Đạn nhanh, thêm máu|bspeed*:2 hp*:1.4 reload:0.25
+Siêu tân tinh|Chặn: hút rồi làm choáng|nova:1 hp*:1.5 blockCd:0.5
+Nạp chiến thuật|Chặn: nạp đầy đạn|refill:1 blockCd:0.25
+Xe tăng|Máu x2, bắn chậm|hp*:2 cd*:1.25 reload:0.5
+Nảy truy đuổi|Nảy xong đuổi địch|bounce:1 bhome:5 dmg*:0.8 reload:0.25
+Hương vị máu|Gây sát thương được chạy nhanh|taste:0.5 steal:0.3
+Dịch chuyển|Chặn: dịch về trước|tp:160 blockCd*:0.7
+Đạn đẩy lùi|Hất văng đối thủ|knock:700 reload:0.25
+Bom hẹn giờ|Gắn bom nổ sau nửa giây|timebomb:25 dmg*:0.85 reload:0.25
+Đám mây độc|Để lại khí độc|cloud:1 cd*:1.2 reload:0.5
+Nảy tăng lực|Mỗi lần nảy +80% sát thương|bounce:2 bdmg:0.8 dmg*:0.8 reload:0.5
+Lên dây cót|Nhanh, mạnh, bắn chậm|bspeed*:2 dmg*:1.6 cd*:2 reload:0.5`.split('\n').map(l => {
+  const [n, d, m] = l.split('|');
+  return [n, d, m.split(' ').map(x => x.split(':'))];
+});
 
-const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:660, jumps:1, bounce:0,
-  count:1, size:5, bspeed:1100, steal:0, regen:0, dashCd:1.2, grav:600, r:18 });
+const apply = (s, mods) => mods.forEach(([k, v]) => k.endsWith('*')
+  ? s[k.slice(0, -1)] *= +v : s[k] = (s[k] || 0) + +v);
+
+const base = () => ({ hp:100, dmg:55, cd:0.3, speed:260, jump:660, jumps:1, bounce:0, count:1,
+  burst:0, spread:0.1, size:5, bspeed:1100, steal:0, blockCd:4, ammo:3, reload:2, grav:600, r:18 });
+
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const heal = (p, n) => { if (p.health < p.s.hp) p.health = Math.min(p.s.hp, p.health + n); };
+const zone = (room, z) => room.zones.push({ life: 0.25, dps: 0, ...z });
+
+function hurt(t, d, a) {
+  if (t.inv > 0) return false;
+  if (t.s.defer) t.pending += d; else t.health -= d;
+  if (a) {
+    heal(a, d * a.s.steal);
+    if (a.s.temp) { if (a.tempT <= 0) { a.health += a.s.temp; a.tempHp = a.s.temp; } a.tempT = 3; }
+    if (a.s.scavenge) { a.ammo = a.s.ammo; a.reloadT = 0; }
+    if (a.s.taste) a.tasteT = 3;
+    if (a.s.refresh) a.blockT -= 1;
+  }
+  return true;
+}
+function shove(p, from, power) {
+  const a = Math.atan2(p.y - from.y, p.x - from.x);
+  send(p.ws, { t: 'push', vx: Math.cos(a) * power, vy: Math.sin(a) * power - 200 });
+}
+function explode(room, x, y, r, dmg, owner) {
+  const e = room.p[1 - owner];
+  if (far(e, { x, y }) < r + e.s.r) hurt(e, dmg, room.p[owner]);
+  zone(room, { x, y, r, o: owner });
+}
+function fire(room, i, angle) {
+  const p = room.p[i], s = p.s, power = p.power ? 2 : 1;
+  p.power = false;
+  for (let n = 0; n < s.count; n++) {
+    const a = angle + (n - (s.count - 1) / 2) * s.spread;
+    room.bullets.push({ id: room.next = (room.next || 0) + 1, o: i, x: p.x, y: p.y,
+      vx: Math.cos(a) * s.bspeed * power, vy: Math.sin(a) * s.bspeed * power,
+      r: s.size, bounce: s.bounce, avoid: s.avoid || 0, homing: s.homing || 0, dmg: s.dmg * power, life: 3, age: 0 });
+  }
+}
+function block(room, i) {
+  const p = room.p[i], e = room.p[1 - i], s = p.s, near = far(p, e) < 220;
+  p.inv = p.blk = 0.35;
+  if (s.frost && near) e.slowT = 2.5;
+  if (s.emp && near) e.slowT = 3;
+  if (s.frost || s.emp || s.wave || s.pull || s.crush) zone(room, { x: p.x, y: p.y, r: 220, o: i });
+  if (s.healzone) zone(room, { x: p.x, y: p.y, r: 90, o: i, life: 4, heal: 12 });
+  for (let n = 0; n < (s.bombs || 0); n++) zone(room, { x: p.x + (n - 1) * 45, y: p.y, r: 14, o: i, life: 1.5, bomb: 20 });
+  if (s.wave && near) shove(e, p, 900);
+  if (s.pull && near) shove(e, p, -800);
+  if (s.crush && near) hurt(e, e.s.hp * s.crush, p);
+  if (s.lock && far(p, e) < 400) fire(room, i, Math.atan2(e.y - p.y, e.x - p.x));
+  if (s.silence && near) e.mute = s.silence;
+  if (s.saws) p.sawT = s.saws;
+  if (s.static) zone(room, { x: p.x, y: p.y, r: 140, o: i, life: 3, dps: 12 });
+  if (s.nova) zone(room, { x: p.x, y: p.y, r: 180, o: i, life: 1, nova: true });
+  if (s.refill) { p.ammo = s.ammo; p.reloadT = 0; }
+  if (s.tp) send(p.ws, { t: 'tp', dx: Math.cos(p.angle) * s.tp });
+  if (s.charge) send(p.ws, { t: 'push', vx: Math.cos(p.angle) * 900, vy: Math.sin(p.angle) * 500 });
+}
 
 const rooms = new Map();
 const send = (ws, m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
@@ -49,6 +160,7 @@ const all = (room, m) => room.p.forEach(p => p && send(p.ws, m));
 function startRound(room) {
   room.map = ((room.map ?? -1) + 1 + Math.floor(Math.random() * (MAPS.length - 1))) % MAPS.length;
   room.bullets = [];
+  room.zones = [];
   room.objs = MAPS[room.map].o.map(([k, x, y, len]) => k === 'c'
     ? { x, y, w: 60, h: 60, vx: 0, vy: 0 }
     : { ax: x, ay: y, len, q: 0, spin: 0, w: 80, h: 50, x: x - 40, y: y + len - 25 });
@@ -56,7 +168,7 @@ function startRound(room) {
   room.wait = 0.8;
   room.round = (room.round || 0) + 1;
   room.p.forEach((p, i) => Object.assign(p, { x: i ? 1200 : 80, y: 650, vx: 0, vy: 0,
-    health: p.s.hp, shot: 0, dash: 0, inv: 0, left: p.s.jumps, held: false }));
+    health: p.s.hp + (p.s.perfect || 0), ammo: p.s.ammo, reloadT: 0, burst: 0, blockT: 0, blk: 0, mute: 0, slowT: 0, stunT: 0, poisonT: 0, pending: 0, tempT: 0, tempHp: 0, tasteT: 0, sawT: 0, still: 0, echoT: 0, bombT: 0, lives: p.s.revive || 0, power: false, shot: 0, inv: 0, left: p.s.jumps, held: false }));
   all(room, { t: 'round', map: MAPS[room.map].s, n: room.round });
 }
 
@@ -117,60 +229,120 @@ function update(room) {
   });
 
   room.p.forEach((p, i) => {
-    const s = p.s, k = p.input;
-    p.shot -= DT; p.dash -= DT; p.inv -= DT;
-    p.health = Math.min(s.hp, p.health + s.regen * DT);
-    const dir = (k.right ? 1 : 0) - (k.left ? 1 : 0);
-    if (k.dash && p.dash <= 0) { p.dash = s.dashCd; p.inv = 0.25; }
-    // Vị trí do máy người chơi tính để bấm là đi ngay
+    const s = p.s, k = p.input, e = room.p[1 - i], d = far(p, e);
+    for (const key of ['shot', 'inv', 'blk', 'blockT', 'mute', 'slowT', 'stunT', 'tasteT']) p[key] -= DT;
     if (k.rd === room.round && Number.isFinite(k.x) && Number.isFinite(k.y)) {
       p.x = Math.max(s.r, Math.min(W - s.r, k.x));
       p.y = k.y;
     }
-    if (p.y > H) p.health = 0;
-    for (const b of map) if (b[4] === 2 && p.inv <= 0 && Math.hypot(p.x - b[0] - b[2] / 2, p.y - b[1] - b[3] / 2) < s.r + b[2] / 2)
-      p.health -= 120 * DT;
+    if (p.y > H) { p.health = 0; p.lives = 0; }
+    for (const b of map) if (b[4] === 2 && p.inv <= 0 && far(p, { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 }) < s.r + b[2] / 2) p.health -= 120 * DT;
+    p.angle = Math.atan2(k.my - p.y, k.mx - p.x) || 0;
 
-    p.angle = Math.atan2(k.my - p.y, k.mx - p.x);
-    if (k.fire && p.shot <= 0) {
-      p.shot = s.cd;
-      for (let n = 0; n < s.count; n++) {
-        const a = p.angle + (n - (s.count - 1) / 2) * 0.12;
-        room.bullets.push({ id: room.next = (room.next || 0) + 1, o: i, x: p.x, y: p.y, vx: Math.cos(a) * s.bspeed,
-          vy: Math.sin(a) * s.bspeed, r: s.size, bounce: s.bounce, life: 3 });
+    if (k.block && p.blockT <= 0 && p.mute <= 0 && p.stunT <= 0) {
+      p.blockT = s.blockCd; block(room, i);
+      if (s.echo || s.charge) p.echoT = s.echo || 0.3;
+    }
+    if (p.echoT > 0 && (p.echoT -= DT) <= 0) p.inv = p.blk = 0.35;
+
+    if (p.reloadT > 0 && (p.reloadT -= DT) <= 0) p.ammo = s.ammo;
+    if (p.stunT <= 0 && p.reloadT <= 0) {
+      const again = p.burst > 0 && p.shot <= 0;
+      if (again || (k.fire && p.shot <= 0 && p.burst <= 0)) {
+        if (again) p.burst--; else { p.burst = s.burst; p.ammo--; if (s.blood) p.health = Math.max(1, p.health - s.blood); }
+        p.shot = p.burst > 0 ? 0.08 : s.cd;
+        fire(room, i, p.angle);
+        if (p.ammo <= 0 && p.burst <= 0) {
+          p.reloadT = s.reload;
+          if (s.rad) explode(room, p.x, p.y, 170, s.rad, i);
+          if (s.autoblock && p.mute <= 0) block(room, i);
+        }
       }
     }
+
+    if (s.cold && d < 200) e.slowT = Math.max(e.slowT, 0.1);
+    if (s.elec && d < 140 && hurt(e, s.elec * DT)) e.slowT = Math.max(e.slowT, 0.1);
+    if (s.drain && d < 130 && hurt(e, s.drain * DT)) heal(p, s.drain * DT);
+    if (p.sawT > 0) { p.sawT -= DT; if (d < 75 + e.s.r) hurt(e, 35 * DT, p); }
+    p.still = k.left || k.right || k.jump ? 0 : p.still + DT;
+    if (s.shadow && p.still > 1.5) { p.still = 0; p.inv = p.blk = 0.6; explode(room, p.x, p.y, 150, 15, i); }
+    if (p.poisonT > 0) { p.poisonT -= DT; p.health -= p.poisonDps * DT; }
+    if (p.pending > 0) { const n = Math.min(p.pending, (p.pending / 4 + 3) * DT); p.pending -= n; p.health -= n; }
+    if (p.tempT > 0 && (p.tempT -= DT) <= 0) { p.health = Math.max(1, p.health - p.tempHp); p.tempHp = 0; }
+    if (p.bombT > 0 && (p.bombT -= DT) <= 0) { hurt(p, p.bombDmg, e); zone(room, { x: p.x, y: p.y, r: 70, o: 1 - i }); }
+
+    const toward = (k.right && e.x > p.x) || (k.left && e.x < p.x);
+    p.sp = p.stunT > 0 ? 0 : s.speed * (p.slowT > 0 ? 0.5 : 1) * (p.tasteT > 0 ? 1 + s.taste : 1) * (toward ? 1 + (s.chase || 0) : 1);
+  });
+
+  room.zones = room.zones.filter(z => {
+    z.life -= DT;
+    const p = room.p[z.o], e = room.p[1 - z.o], touch = far(e, z) < z.r + e.s.r;
+    if (z.heal && far(p, z) < z.r) heal(p, z.heal * DT);
+    if (z.dps && touch && hurt(e, z.dps * DT)) e.slowT = 0.2;
+    if (z.bomb && (touch || z.life <= 0)) { explode(room, z.x, z.y, 70, z.bomb, z.o); return false; }
+    if (z.nova) {
+      if (touch) shove(e, z, -250);
+      if (z.life <= 0 && touch) e.stunT = 1;
+    }
+    return z.life > 0;
   });
 
   room.bullets = room.bullets.filter(b => {
-    const owner = room.p[b.o], enemy = room.p[1 - b.o];
-    b.life -= DT;
-    b.vy += owner.s.grav * DT;
-    // chia nhỏ bước để đạn nhanh không xuyên tường
-    for (let n = 0; n < 3; n++) {
+    const owner = room.p[b.o], enemy = room.p[1 - b.o], s = owner.s;
+    b.life -= DT; b.age += DT;
+    b.vy += s.grav * DT;
+    if (s.remote) {
+      const v = Math.hypot(b.vx, b.vy), a = Math.atan2(owner.input.my - b.y, owner.input.mx - b.x) || 0;
+      b.vx += (Math.cos(a) * v - b.vx) * s.remote * DT; b.vy += (Math.sin(a) * v - b.vy) * s.remote * DT - s.grav * DT;
+    }
+    if (b.homing && b.age > 0.1) {
+      const v = Math.hypot(b.vx, b.vy), now = Math.atan2(b.vy, b.vx), want = Math.atan2(enemy.y - b.y, enemy.x - b.x);
+      const turn = Math.atan2(Math.sin(want - now), Math.cos(want - now));
+      const a = now + Math.max(-b.homing * DT, Math.min(b.homing * DT, turn));
+      b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v;
+    }
+    const end = () => {
+      if (s.boom) explode(room, b.x, b.y, s.boom, b.dmg * 0.6, b.o);
+      if (s.cloud) zone(room, { x: b.x, y: b.y, r: 60, o: b.o, life: 3, dps: 8 });
+      return false;
+    };
+    for (let n = 0; n < 4; n++) {
       const ox = b.x, oy = b.y;
-      b.x += b.vx * DT / 3; b.y += b.vy * DT / 3;
-      const obj = room.objs.find(o => hitRect(b.x, b.y, b.r, [o.x, o.y, o.w, o.h]));
+      b.x += b.vx * DT / 4; b.y += b.vy * DT / 4;
+      const obj = !(s.pierce && b.age < 0.3) && room.objs.find(o => hitRect(b.x, b.y, b.r, [o.x, o.y, o.w, o.h]));
       if (obj) {
-        if (obj.len) obj.spin += b.vx * owner.s.dmg * 0.00006;
-        else { obj.vx += b.vx * owner.s.dmg * 0.025; obj.vy -= 60; }
-        return false;
+        if (obj.len) obj.spin += b.vx * b.dmg * 0.00006;
+        else { obj.vx += b.vx * b.dmg * 0.025; obj.vy -= 60; }
+        return end();
       }
-      const wall = map.find(m => hitRect(b.x, b.y, b.r, m));
+      const wall = !(s.pierce && b.age < 0.3) && map.find(m => hitRect(b.x, b.y, b.r, m));
       if (wall) {
-        if (b.bounce-- <= 0) return false;
-        if (hitRect(ox, b.y, b.r, wall)) b.vy *= -1; else b.vx *= -1;
+        if (b.avoid > 0 && b.vy > 0) { b.avoid--; b.vy = -Math.abs(b.vy); }
+        else if (b.bounce-- > 0) {
+          if (hitRect(ox, b.y, b.r, wall)) b.vy *= -1; else b.vx *= -1;
+          b.dmg *= 1 + (s.bdmg || 0); if (s.bhome) b.homing = s.bhome;
+        } else return end();
         b.x = ox; b.y = oy;
       }
-      if (enemy.inv <= 0 && Math.hypot(b.x - enemy.x, b.y - enemy.y) < b.r + enemy.s.r) {
-        enemy.health -= owner.s.dmg;
-        owner.health = Math.min(owner.s.hp, owner.health + owner.s.dmg * owner.s.steal);
-        return false;
+      if (far(b, enemy) < b.r + enemy.s.r) {
+        if (enemy.blk > 0) { if (enemy.s.empower) enemy.power = true; return false; }
+        if (enemy.inv > 0) continue;
+        hurt(enemy, b.dmg * (s.dist ? 1 + Math.min(1, b.age * 1.5) : 1), owner);
+        if (s.slow) enemy.slowT = s.slow;
+        if (s.stun) enemy.stunT = s.stun;
+        if (s.poison) { enemy.poisonT = 3; enemy.poisonDps = s.poison; }
+        if (s.timebomb) { enemy.bombT = 0.5; enemy.bombDmg = s.timebomb; }
+        if (s.knock) shove(enemy, { x: b.x - b.vx, y: b.y - b.vy }, s.knock);
+        return end();
       }
     }
     return b.life > 0 && b.x > -50 && b.x < W + 50 && b.y < H + 50;
   });
 
+  room.p.forEach(p => {
+    if (p.health <= 0 && p.lives > 0) { p.lives--; p.health = p.s.hp * 0.5; p.inv = 1; }
+  });
   const dead = room.p.findIndex(p => p.health <= 0);
   if (dead >= 0) endRound(room, 1 - dead);
 }
@@ -199,12 +371,13 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 11 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 15 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
       if (id === undefined) return;
-      CARDS[id][2](me.s);
+      apply(me.s, CARDS[id][2]);
+      me.s.ammo = Math.max(1, me.s.ammo);
       me.cards.push(CARDS[id][0]);
       startRound(room);
     }
@@ -226,8 +399,9 @@ setInterval(() => {
     update(room);
     if (room.phase === 'play' && frame % 2 === 0) all(room, { t: 'state',
       p: room.p.map(p => ({ x: p.x, y: p.y, a: p.angle || 0, r: p.s.r, hp: p.health,
-        max: p.s.hp, inv: p.inv > 0, sp: p.s.speed, jp: p.s.jump, jn: p.s.jumps, dc: p.s.dashCd, score: p.score, cards: p.cards })),
+        max: p.s.hp, inv: p.inv > 0, sp: p.sp, jp: p.stunT > 0 ? 0 : p.s.jump, blk: p.blk > 0, saw: p.sawT > 0, ammo: p.reloadT > 0 ? 0 : p.ammo, jn: p.s.jumps, dc: p.s.dashCd, score: p.score, cards: p.cards })),
       b: room.bullets.map(b => [b.x, b.y, b.r, b.o, b.vx, b.vy, b.id]),
+      z: room.zones.map(z => [z.x, z.y, z.r, z.o, z.heal ? 1 : z.dps ? 2 : 0]),
       o: room.objs.map(o => [o.x, o.y, o.w, o.h, o.ax, o.ay]) });
   }
 }, 1000 * DT);
