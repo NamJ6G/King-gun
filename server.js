@@ -3,23 +3,20 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 
-const W = 960, H = 540, DT = 1 / 60, WIN = 5;
+const W = 1280, H = 720, DT = 1 / 60, WIN = 5;
 
 // Mỗi bản đồ là danh sách bục [x, y, rộng, cao]
-// [x, y, rộng, cao, 1 nếu là bẫy gai]
+// s: bục [x, y, rộng, cao, 1 nếu là gai]; o: ['c', x, y] thùng đẩy, ['r', xTreo, yTreo, dàiDây] thùng treo
+const G = [0,690,1280,30], P = (x, y, w = 170) => [x,y,w,18];
 const MAPS = [
-  // vực giữa
-  [[0,510,340,30],[620,510,340,30],[420,420,120,18],[180,400,130,18],[650,400,130,18],[390,295,180,18]],
-  // ba đảo
-  [[0,510,220,30],[370,470,220,70],[740,510,220,30],[210,385,110,18],[640,385,110,18],[420,345,120,18]],
-  // thùng chắn đạn
-  [[0,510,960,30],[250,430,60,80],[650,430,60,80],[455,390,50,120],[90,390,110,18],[760,390,110,18],[300,300,110,18],[550,300,110,18]],
-  // bẫy gai
-  [[0,510,960,30],[290,498,110,12,1],[560,498,110,12,1],[430,420,100,18],[180,400,120,18],[660,400,120,18],[360,305,240,18]],
-  // cột đá trên vực
-  [[0,510,230,30],[730,510,230,30],[310,440,80,100],[570,440,80,100],[445,360,70,18],[140,390,100,18],[720,390,100,18]],
-  // tường treo
-  [[0,510,960,30],[465,240,30,190],[150,400,160,18],[650,400,160,18],[280,295,110,18],[570,295,110,18],[430,498,100,12,1]],
+  { s: [[0,690,500,30],[780,690,500,30],P(555,590),P(230,590),P(880,590),P(380,490),P(730,490),P(555,390)],
+    o: [['c',120,630],['c',1100,630],['r',640,0,260]] },
+  { s: [G,P(150,590,220),P(910,590,220),P(400,490,480),P(200,390),P(910,390)],
+    o: [['c',450,630],['c',770,630],['r',640,0,300]] },
+  { s: [[0,690,300,30],[490,640,300,80],[980,690,300,30],P(300,570,110),P(870,570,110),P(550,520,180)],
+    o: [['r',395,100,300],['r',885,100,300],['c',610,460]] },
+  { s: [G,[380,678,140,12,1],[760,678,140,12,1],P(360,590),P(750,590),P(550,490,180),P(150,490),P(960,490)],
+    o: [['c',180,630],['c',1040,630],['r',450,100,270],['r',830,100,270]] },
 ];
 
 // Thêm thẻ mới: chỉ cần thêm một dòng [tên, mô tả, hàm đổi chỉ số]
@@ -42,7 +39,7 @@ const CARDS = [
   ['Tí hon', 'Người nhỏ lại, -15 máu', s => { s.r *= 0.75; s.hp -= 15; }],
 ];
 
-const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:680, jumps:1, bounce:0,
+const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:600, jumps:1, bounce:0,
   count:1, size:5, bspeed:1100, steal:0, regen:0, dashCd:1.2, grav:600, r:18 });
 
 const rooms = new Map();
@@ -52,12 +49,15 @@ const all = (room, m) => room.p.forEach(p => p && send(p.ws, m));
 function startRound(room) {
   room.map = ((room.map ?? -1) + 1 + Math.floor(Math.random() * (MAPS.length - 1))) % MAPS.length;
   room.bullets = [];
+  room.objs = MAPS[room.map].o.map(([k, x, y, len]) => k === 'c'
+    ? { x, y, w: 60, h: 60, vx: 0, vy: 0 }
+    : { ax: x, ay: y, len, q: 0, spin: 0, w: 80, h: 50, x: x - 40, y: y + len - 25 });
   room.phase = 'play';
   room.wait = 0.8;
   room.round = (room.round || 0) + 1;
-  room.p.forEach((p, i) => Object.assign(p, { x: i ? 880 : 80, y: 470, vx: 0, vy: 0,
+  room.p.forEach((p, i) => Object.assign(p, { x: i ? 1200 : 80, y: 650, vx: 0, vy: 0,
     health: p.s.hp, shot: 0, dash: 0, inv: 0, left: p.s.jumps, held: false }));
-  all(room, { t: 'round', map: MAPS[room.map], n: room.round });
+  all(room, { t: 'round', map: MAPS[room.map].s, n: room.round });
 }
 
 function newMatch(room) {
@@ -84,7 +84,32 @@ const hitRect = (x, y, r, [a, b, w, h]) => x + r > a && x - r < a + w && y + r >
 function update(room) {
   if (room.phase !== 'play') return;
   if (room.wait > 0) { room.wait -= DT; return; }
-  const map = MAPS[room.map];
+  const map = MAPS[room.map].s;
+
+  room.objs.forEach(o => {
+    const push = room.p.reduce((sum, p) => {
+      const r = p.s.r + 4, k = p.input;
+      if (!hitRect(p.x, p.y, r, [o.x, o.y, o.w, o.h]) || p.y < o.y) return sum;
+      return sum + (k.right && p.x < o.x ? 1 : 0) - (k.left && p.x > o.x + o.w ? 1 : 0);
+    }, 0);
+    if (o.len) {
+      o.spin += (push * 1.5 - 1500 / o.len * Math.sin(o.q)) * DT;
+      o.spin *= 0.995;
+      o.q = Math.max(-1.3, Math.min(1.3, o.q + o.spin * DT));
+      o.x = o.ax + Math.sin(o.q) * o.len - o.w / 2;
+      o.y = o.ay + Math.cos(o.q) * o.len - o.h / 2;
+      return;
+    }
+    if (push) o.vx = push * 130;
+    o.vx *= 0.93; o.vy += 1500 * DT;
+    const hit = b => !b[4] && o.x < b[0] + b[2] && o.x + o.w > b[0] && o.y < b[1] + b[3] && o.y + o.h > b[1];
+    const ox = o.x;
+    o.x = Math.max(0, Math.min(W - o.w, o.x + o.vx * DT));
+    if (map.some(hit)) { o.x = ox; o.vx = 0; }
+    o.y += o.vy * DT;
+    const floor = map.find(hit);
+    if (floor) { o.y = o.vy > 0 ? floor[1] - o.h : floor[1] + floor[3]; o.vy = 0; }
+  });
 
   room.p.forEach((p, i) => {
     const s = p.s, k = p.input;
@@ -105,7 +130,7 @@ function update(room) {
       p.shot = s.cd;
       for (let n = 0; n < s.count; n++) {
         const a = p.angle + (n - (s.count - 1) / 2) * 0.12;
-        room.bullets.push({ o: i, x: p.x, y: p.y, vx: Math.cos(a) * s.bspeed,
+        room.bullets.push({ id: room.next = (room.next || 0) + 1, o: i, x: p.x, y: p.y, vx: Math.cos(a) * s.bspeed,
           vy: Math.sin(a) * s.bspeed, r: s.size, bounce: s.bounce, life: 3 });
       }
     }
@@ -119,6 +144,12 @@ function update(room) {
     for (let n = 0; n < 3; n++) {
       const ox = b.x, oy = b.y;
       b.x += b.vx * DT / 3; b.y += b.vy * DT / 3;
+      const obj = room.objs.find(o => hitRect(b.x, b.y, b.r, [o.x, o.y, o.w, o.h]));
+      if (obj) {
+        if (obj.len) obj.spin += b.vx * owner.s.dmg * 0.00006;
+        else { obj.vx += b.vx * owner.s.dmg * 0.01; obj.vy -= 60; }
+        return false;
+      }
       const wall = map.find(m => hitRect(b.x, b.y, b.r, m));
       if (wall) {
         if (b.bounce-- <= 0) return false;
@@ -162,7 +193,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 6 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 7 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
@@ -190,7 +221,8 @@ setInterval(() => {
     if (room.phase === 'play' && frame % 2 === 0) all(room, { t: 'state',
       p: room.p.map(p => ({ x: p.x, y: p.y, a: p.angle || 0, r: p.s.r, hp: p.health,
         max: p.s.hp, inv: p.inv > 0, sp: p.s.speed, jp: p.s.jump, jn: p.s.jumps, dc: p.s.dashCd, score: p.score, cards: p.cards })),
-      b: room.bullets.map(b => [b.x, b.y, b.r, b.o, b.vx, b.vy]) });
+      b: room.bullets.map(b => [b.x, b.y, b.r, b.o, b.vx, b.vy, b.id]),
+      o: room.objs.map(o => [o.x, o.y, o.w, o.h, o.ax, o.ay]) });
   }
 }, 1000 * DT);
 

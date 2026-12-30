@@ -4,7 +4,7 @@
 <title>Đấu súng thẻ bài</title>
 <style>
   body { margin:0; background:#1d1b3a; color:#fff6dd; font:16px "Trebuchet MS",system-ui,sans-serif; text-align:center }
-  #stage { position:relative; max-width:960px; margin:auto }
+  #stage { position:relative; max-width:min(1280px, calc((100vh - 110px) * 16 / 9)); margin:auto }
   canvas { display:block; width:100%; border-radius:14px; touch-action:none }
   #menu { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#1d1b3acc; border-radius:14px; overflow:auto }
   #menu[hidden] { display:none }
@@ -27,12 +27,12 @@
 </style>
 <div id="msg">Nhập mã phòng để bắt đầu</div>
 <div id="stage">
-  <canvas id="c" width="960" height="540"></canvas>
+  <canvas id="c" width="1280" height="720"></canvas>
   <div id="cards"></div>
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 6</div>
+    <div>Bản 7</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -74,7 +74,13 @@ $('join').onclick = () => {
     if (m.t === 'msg') { $('msg').textContent = m.text; $('cards').replaceChildren(); }
     if (m.t === 'state') {
       if (state) {
-        if (m.b.length > state.b.length) beep(500, 120, 0.09);
+        const before = new Set(state.b.map(b => b[6])), after = new Set(m.b.map(b => b[6]));
+        for (const [x, y, , o, vx, vy, id] of m.b) if (!before.has(id)) {
+          beep(700, 60, 0.12, 'square', 0.09); kick[o] = 8;
+          burst(x, y, '#ffd75e', 5, vx / 200, vy / 200);
+          if (o === me) shake = Math.max(shake, 4);
+        }
+        for (const [x, y, , o, , , id] of state.b) if (!after.has(id)) burst(x, y, colors[o], 8);
         m.p.forEach((p, i) => {
           if (p.hp > state.p[i].hp - 1) return;
           beep(180, 50, 0.15, 'sawtooth', 0.12); shake = 8;
@@ -88,7 +94,7 @@ $('join').onclick = () => {
     if (m.t === 'msg' && m.text.startsWith('Bạn thắng')) beep(400, 900, 0.4, 'triangle', 0.15);
     if (m.t === 'over') beep(m.win === me ? 500 : 250, m.win === me ? 1200 : 60, 0.8, 'triangle', 0.15);
     if (m.t === 'round') {
-      $('menu').hidden = true; input.rd = m.n; input.x = me ? 880 : 80; input.y = 470; my = { x: input.x, y: 470, vx: 0, vy: 0, left: 1, dash: 0, inv: 0 }; live = true; freeze = performance.now() + 800; bits = []; map = m.map; state = null; shown = []; beep(600, 800, 0.2, 'sine', 0.12); $('cards').replaceChildren();
+      $('menu').hidden = true; input.rd = m.n; input.x = me ? 1200 : 80; input.y = 650; my = { x: input.x, y: 650, vx: 0, vy: 0, left: 1, dash: 0, inv: 0 }; live = true; freeze = performance.now() + 800; bits = []; map = m.map; state = null; shown = []; beep(600, 800, 0.2, 'sine', 0.12); $('cards').replaceChildren();
       $('msg').textContent = 'Bạn là màu ' + (me ? 'xanh' : 'đỏ') + '. Chuẩn bị!';
     }
     if (m.t === 'pick') {
@@ -134,13 +140,20 @@ function step() {
   my.held = input.jump;
   my.vy += 1500 * dt;
   const hit = ([a, b, w, h]) => my.x + r > a && my.x - r < a + w && my.y + r > b && my.y - r < b + h;
-  my.x = Math.max(r, Math.min(960 - r, my.x + my.vx * dt));
+  my.x = Math.max(r, Math.min(1280 - r, my.x + my.vx * dt));
   for (const p of map) if (!p[4] && hit(p)) my.x = my.vx > 0 ? p[0] - r : p[0] + p[2] + r;
-  my.y = Math.min(700, my.y + my.vy * dt);
+  my.y = Math.min(900, my.y + my.vy * dt);
   for (const p of map) {
     if (p[4] || !hit(p)) continue;
     if (my.vy > 0) { my.y = p[1] - r; my.left = s.jn; } else my.y = p[1] + p[3] + r;
     my.vy = 0;
+  }
+  for (const [x, y, w, hh] of state.o) {
+    const px = Math.min(my.x + r - x, x + w - my.x + r), py = Math.min(my.y + r - y, y + hh - my.y + r);
+    if (px <= 0 || py <= 0) continue;
+    if (px < py) my.x += my.x < x + w / 2 ? -px : px;
+    else if (my.y < y + hh / 2) { my.y -= py; my.vy = 0; my.left = s.jn; }
+    else { my.y += py; my.vy = 0; }
   }
   input.x = my.x; input.y = my.y;
   if (++ticks % 2 === 0) send(input);
@@ -148,6 +161,11 @@ function step() {
 
 let ping = 0, sv = 0;
 setInterval(() => send({ t:'ping', at: performance.now() }), 1000);
+
+const kick = [0, 0];
+function burst(x, y, c, n, dx = 0, dy = 0) {
+  while (n--) bits.push({ x, y, c, vx: dx + Math.random() * 6 - 3, vy: dy + Math.random() * 6 - 4, life: 18 });
+}
 
 const keys = { KeyA:'left', KeyD:'right', KeyW:'jump', Space:'jump', ShiftLeft:'dash' };
 const key = down => e => {
@@ -161,8 +179,8 @@ onkeydown = key(true);
 onkeyup = key(false);
 $('c').onpointermove = $('c').onpointerdown = e => {
   const r = $('c').getBoundingClientRect();
-  input.mx = (e.clientX - r.left) * 960 / r.width;
-  input.my = (e.clientY - r.top) * 540 / r.height;
+  input.mx = (e.clientX - r.left) * 1280 / r.width;
+  input.my = (e.clientY - r.top) * 720 / r.height;
   const now = performance.now();
   if (e.type === 'pointerdown') input.fire = true;
   else if (now - lastAim < 33) return;
@@ -189,9 +207,9 @@ function draw(now = 0) {
   const th = themes[state ? (state.p[0].score + state.p[1].score) % 3 : 0];
   const sky = g.createLinearGradient(0, 0, 0, 540);
   sky.addColorStop(0, th[0]); sky.addColorStop(1, th[1]);
-  g.fillStyle = sky; g.fillRect(0, 0, 960, 540);
-  circle(780, 100, 46, '#fff2b8');
-  for (let i = 0; i < 6; i++) circle(i * 200, 600, 190 + (i % 2) * 50, th[2]);
+  g.fillStyle = sky; g.fillRect(0, 0, 1280, 720);
+  circle(1060, 130, 55, '#fff2b8');
+  for (let i = 0; i < 7; i++) circle(i * 220, 800, 190 + (i % 2) * 50, th[2]);
   g.save();
   if (shake > 0.5) { g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.85; }
   map.forEach(([x, y, w, h, spike]) => {
@@ -208,11 +226,21 @@ function draw(now = 0) {
     box(x, y, w, 8, 4, th[3]);
   });
   if (state) {
+    for (const [x, y, w, hh, ax, ay] of state.o) {
+      if (ax != null) {
+        g.strokeStyle = '#d9b27c'; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(x + 8, y); g.lineTo(ax, ay); g.lineTo(x + w - 8, y); g.stroke();
+        circle(ax, ay, 7, '#14122a');
+      }
+      box(x, y, w, hh, 6, '#14122a'); box(x + 3, y + 3, w - 6, hh - 6, 4, '#c58a4b');
+      g.strokeStyle = '#8a5a3b'; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(x + 7, y + 7); g.lineTo(x + w - 7, y + hh - 7); g.stroke();
+    }
     state.b.forEach(([x, y, r, o, vx, vy]) => {
       x += vx * ahead; y += vy * ahead;
-      g.strokeStyle = colors[o]; g.lineWidth = r * 1.6; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x - vx * 0.03, y - vy * 0.03); g.stroke();
-      circle(x, y, r, '#fff6c0');
+      g.shadowColor = colors[o]; g.shadowBlur = 14; g.strokeStyle = colors[o]; g.lineWidth = r * 1.8; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x - vx * 0.045, y - vy * 0.045); g.stroke();
+      circle(x, y, r, '#fff6c0'); g.shadowBlur = 0;
     });
     state.p.forEach((t, i) => {
       const s = shown[i] || (shown[i] = { x: t.x, y: t.y });
@@ -233,6 +261,7 @@ function draw(now = 0) {
       }
       g.save(); g.translate(x, y + 7); g.rotate(a);
       if (Math.cos(a) < 0) g.scale(1, -1);
+      g.translate(-kick[i], 0); kick[i] *= 0.8;
       box(8, -5, r + 12, 9, 3, '#3a3d52');
       box(10, 2, 7, 9, 2, '#14122a');
       circle(12, 2, 5, colors[i]);
@@ -244,9 +273,9 @@ function draw(now = 0) {
       g.textAlign = 'center'; g.font = 'bold 13px system-ui';
       if (i === me) g.fillText('Bạn', x, y - r - 22);
       g.textAlign = i ? 'right' : 'left'; g.font = 'bold 20px system-ui';
-      g.fillText('★'.repeat(t.score) + '☆'.repeat(Math.max(0, 5 - t.score)), i ? 945 : 15, 28);
+      g.fillText('★'.repeat(t.score) + '☆'.repeat(Math.max(0, 5 - t.score)), i ? 1265 : 15, 28);
       g.font = '13px system-ui';
-      t.cards.forEach((c, n) => g.fillText(c, i ? 945 : 15, 50 + n * 16));
+      t.cards.forEach((c, n) => g.fillText(c, i ? 1265 : 15, 50 + n * 16));
     });
   }
   bits = bits.filter(b => {
@@ -256,7 +285,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#14122a'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 6, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 480, 20);
+  g.fillText('Web bản 7, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>
