@@ -32,7 +32,7 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 10</div>
+    <div>Bản 11</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -221,10 +221,31 @@ function draw(now = 0) {
   acc = live && state && now > freeze ? Math.min(0.1, acc + (now - last) / 1000) : 0;
   last = now;
   while (acc >= 1 / 60) { step(); acc -= 1 / 60; }
-  g.fillStyle = '#000'; g.fillRect(0, 0, 1280, 720);
+  g.fillStyle = '#0b0a14'; g.fillRect(0, 0, 1280, 720);
+  [['#e0567a', 250, 200, 190], ['#4aa8d8', 1000, 300, 240], ['#e8a13a', 620, 640, 210]].forEach(([c, x, y, r], i) => {
+    g.globalAlpha = 0.13; circle(x + Math.sin(now / 3000 + i * 2) * 30, y, r, c); g.globalAlpha = 1;
+  });
+  // bóng đổ dài phía sau các khối
+  g.fillStyle = '#0007';
+  for (const [x, y, w, hh, kind] of map) {
+    if (kind) continue;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w + 90, y + 130);
+    g.lineTo(x + w + 90, y + hh + 130); g.lineTo(x + 90, y + hh + 130); g.lineTo(x, y + hh); g.fill();
+  }
   g.save();
   if (shake > 0.5) { g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.85; }
   map.forEach(([x, y, w, h, spike]) => {
+    if (spike === 2) {
+      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(now / 120);
+      g.fillStyle = '#e8ecf5'; g.beginPath();
+      for (let i = 0; i < 28; i++) {
+        const a = i * Math.PI / 14, d = i % 2 ? w / 2 - 11 : w / 2 + 3;
+        g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+      }
+      g.fill(); circle(0, 0, w / 5, '#e0567a'); circle(0, 0, w / 12, '#0b0a14');
+      g.restore();
+      return;
+    }
     if (spike) {
       g.fillStyle = '#e8ecf5'; g.strokeStyle = '#14122a'; g.lineWidth = 2;
       for (let i = x; i < x + w; i += 15) {
@@ -233,8 +254,8 @@ function draw(now = 0) {
       }
       return;
     }
-    box(x, y, w, h, 4, '#8f98d6');
-    box(x + 3, y + 3, w - 6, h - 6, 2, '#343a5e');
+    box(x, y, w, h, 3, '#f1ead9');
+    box(x, y + h - 6, w, 6, 2, '#b9b2a4');
   });
   if (state) {
     for (const [x, y, w, hh, ax, ay] of (boxes.length === state.o.length ? boxes : state.o)) {
@@ -296,7 +317,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 10, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 11, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>
