@@ -7,16 +7,15 @@ const W = 1280, H = 720, DT = 1 / 60, WIN = 5;
 
 // Mỗi bản đồ là danh sách bục [x, y, rộng, cao]
 // s: bục [x, y, rộng, cao, 1 nếu là gai]; o: ['c', x, y] thùng đẩy, ['r', xTreo, yTreo, dàiDây] thùng treo
-const G = [0,690,1280,30], P = (x, y, w = 170) => [x,y,w,18];
 const MAPS = [
-  { s: [[0,690,500,30],[780,690,500,30],P(555,590),P(250,590),P(860,590),P(40,490,130),P(1110,490,130)],
-    o: [['c',120,630],['c',1100,630],['r',640,0,260]] },
-  { s: [G,P(150,590,220),P(910,590,220),P(470,490,340),P(200,400),P(910,400)],
-    o: [['c',450,630],['c',770,630],['r',640,0,240]] },
-  { s: [[0,690,300,30],[490,640,300,80],[980,690,300,30],P(300,570,110),P(870,570,110),P(580,520,120)],
-    o: [['r',395,100,300],['r',885,100,300],['c',610,460]] },
-  { s: [G,[420,678,120,12,1],[740,678,120,12,1],P(360,590),P(750,590),P(110,490),P(1000,490)],
-    o: [['c',180,630],['c',1040,630],['r',450,100,270],['r',830,100,270]] },
+  { s: [[0,680,260,40],[1020,680,260,40],[340,600,140,40],[800,600,140,40],[560,510,160,40],[80,500,160,30],[1040,500,160,30]],
+    o: [['r',420,150,260],['r',860,150,260],['c',610,450]] },
+  { s: [[0,680,200,40],[280,600,110,120],[500,520,90,200],[690,520,90,200],[890,600,110,120],[1080,680,200,40]],
+    o: [['c',515,460],['c',705,460],['r',640,120,290]] },
+  { s: [[0,680,240,40],[1040,680,240,40],[320,590,160,30],[800,590,160,30],[560,500,160,30],[90,500,140,30],[1050,500,140,30],[320,400,140,30],[820,400,140,30]],
+    o: [['c',370,530],['c',850,530]] },
+  { s: [[0,680,320,40],[960,680,320,40],[420,620,440,40],[580,608,120,12,1],[380,520,120,30],[780,520,120,30],[560,430,160,30]],
+    o: [['r',270,200,270],['r',1010,200,270]] },
 ];
 
 // Thêm thẻ mới: chỉ cần thêm một dòng [tên, mô tả, hàm đổi chỉ số]
@@ -90,10 +89,14 @@ function update(room) {
     const push = room.p.reduce((sum, p) => {
       const r = p.s.r + 10, k = p.input;
       if (!hitRect(p.x, p.y, r, [o.x, o.y, o.w, o.h]) || p.y < o.y) return sum;
-      return sum + (k.right && p.x < o.x ? 1 : 0) - (k.left && p.x > o.x + o.w ? 1 : 0);
+      return sum + (k.right && p.x < o.x + o.w / 2 ? 1 : 0) - (k.left && p.x > o.x + o.w / 2 ? 1 : 0);
     }, 0);
     if (o.len) {
-      o.spin += (push * 1.5 - 1500 / o.len * Math.sin(o.q)) * DT;
+      // chạm là văng ngay
+      for (const p of room.p)
+        if (Math.abs(o.spin) < 0.8 && hitRect(p.x, p.y, p.s.r + 10, [o.x, o.y, o.w, o.h]))
+          o.spin = p.x < o.x + o.w / 2 ? 1.6 : -1.6;
+      o.spin -= 1500 / o.len * Math.sin(o.q) * DT;
       o.spin *= 0.995;
       o.q = Math.max(-1.3, Math.min(1.3, o.q + o.spin * DT));
       o.x = o.ax + Math.sin(o.q) * o.len - o.w / 2;
@@ -104,10 +107,11 @@ function update(room) {
     o.vx *= 0.97; o.vy += 1500 * DT;
     const hit = b => !b[4] && o.x < b[0] + b[2] && o.x + o.w > b[0] && o.y < b[1] + b[3] && o.y + o.h > b[1];
     const ox = o.x;
+    const solids = map.concat(room.objs.filter(x => x !== o).map(x => [x.x, x.y, x.w, x.h]));
     o.x = Math.max(0, Math.min(W - o.w, o.x + o.vx * DT));
-    if (map.some(hit)) { o.x = ox; o.vx = 0; }
+    if (solids.some(hit)) { o.x = ox; o.vx = 0; }
     o.y += o.vy * DT;
-    const floor = map.find(hit);
+    const floor = solids.find(hit);
     if (floor) { o.y = o.vy > 0 ? floor[1] - o.h : floor[1] + floor[3]; o.vy = 0; }
   });
 
@@ -193,7 +197,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 9 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 10 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];

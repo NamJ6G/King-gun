@@ -32,7 +32,7 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 9</div>
+    <div>Bản 10</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -98,7 +98,7 @@ $('join').onclick = () => {
     if (m.t === 'msg' && m.text.startsWith('Bạn thắng')) beep(400, 900, 0.4, 'triangle', 0.15);
     if (m.t === 'over') beep(m.win === me ? 500 : 250, m.win === me ? 1200 : 60, 0.8, 'triangle', 0.15);
     if (m.t === 'round') {
-      $('menu').hidden = true; input.rd = m.n; input.x = me ? 1200 : 80; input.y = 650; my = { x: input.x, y: 650, vx: 0, vy: 0, left: 1, dash: 0, inv: 0 }; live = true; freeze = performance.now() + 800; bits = []; map = m.map; state = null; shown = []; beep(600, 800, 0.2, 'sine', 0.12); $('cards').replaceChildren();
+      $('menu').hidden = true; boxes = []; input.rd = m.n; input.x = me ? 1200 : 80; input.y = 650; my = { x: input.x, y: 650, vx: 0, vy: 0, left: 1, dash: 0, inv: 0 }; live = true; freeze = performance.now() + 800; bits = []; map = m.map; state = null; shown = []; beep(600, 800, 0.2, 'sine', 0.12); $('cards').replaceChildren();
       $('msg').textContent = 'Bạn là màu ' + (me ? 'xanh' : 'đỏ') + '. Chuẩn bị!';
     }
     if (m.t === 'pick') {
@@ -153,10 +153,23 @@ function step() {
     if (my.vy > 0) { my.y = p[1] - r; my.left = s.jn; ground = true; } else my.y = p[1] + p[3] + r;
     my.vy = 0;
   }
-  for (const [x, y, w, hh] of state.o) {
+  if (boxes.length !== state.o.length) boxes = state.o.map(o => [...o]);
+  boxes.forEach((b, i) => {
+    const t = state.o[i], far = Math.abs(t[0] - b[0]) > 150;
+    b.hold = (b.hold || 0) - 1;
+    if (far || b.hold <= 0) b[0] += (t[0] - b[0]) * (far ? 1 : 0.3);
+    b[1] += (t[1] - b[1]) * 0.5;
+  });
+  for (const b of boxes) {
+    const [x, y, w, hh, ax] = b;
     const px = Math.min(my.x + r - x, x + w - my.x + r), py = Math.min(my.y + r - y, y + hh - my.y + r);
     if (px <= 0 || py <= 0) continue;
-    if (px < py) my.x += my.x < x + w / 2 ? -px : px;
+    if (px < py) {
+      const side = my.x < x + w / 2 ? 1 : -1;
+      // đẩy thùng ngay trên máy mình, không chờ máy chủ
+      if (ax == null && dir === side) { b[0] += side * 270 * dt; b.hold = 25; my.x -= side * Math.max(0, px - 270 * dt); }
+      else my.x -= side * px;
+    }
     else if (my.y < y + hh / 2) { my.y -= py; my.vy = 0; my.left = s.jn; ground = true; }
     else { my.y += py; my.vy = 0; }
   }
@@ -170,6 +183,7 @@ let ping = 0, sv = 0;
 setInterval(() => send({ t:'ping', at: performance.now() }), 1000);
 
 const kick = [0, 0];
+let boxes = [];
 function burst(x, y, c, n, dx = 0, dy = 0) {
   while (n--) bits.push({ x, y, c, vx: dx + Math.random() * 6 - 3, vy: dy + Math.random() * 6 - 4, life: 18 });
 }
@@ -219,12 +233,11 @@ function draw(now = 0) {
       }
       return;
     }
-    box(x, y + 5, w, h, 7, '#0004');
-    box(x, y, w, h, 7, '#8a5a3b');
-    box(x, y, w, 8, 4, '#5cae4a');
+    box(x, y, w, h, 4, '#8f98d6');
+    box(x + 3, y + 3, w - 6, h - 6, 2, '#343a5e');
   });
   if (state) {
-    for (const [x, y, w, hh, ax, ay] of state.o) {
+    for (const [x, y, w, hh, ax, ay] of (boxes.length === state.o.length ? boxes : state.o)) {
       if (ax != null) {
         g.strokeStyle = '#d9b27c'; g.lineWidth = 4;
         g.beginPath(); g.moveTo(x + 8, y); g.lineTo(ax, ay); g.lineTo(x + w - 8, y); g.stroke();
@@ -283,7 +296,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 9, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 10, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>
