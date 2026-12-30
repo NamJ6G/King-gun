@@ -11,7 +11,7 @@ const G = [0,690,1280,30], P = (x, y, w = 170) => [x,y,w,18];
 const MAPS = [
   { s: [[0,690,500,30],[780,690,500,30],P(555,590),P(250,590),P(860,590),P(40,490,130),P(1110,490,130)],
     o: [['c',120,630],['c',1100,630],['r',640,0,260]] },
-  { s: [G,P(150,590,220),P(910,590,220),P(470,490,340),P(200,390),P(910,390)],
+  { s: [G,P(150,590,220),P(910,590,220),P(470,490,340),P(200,400),P(910,400)],
     o: [['c',450,630],['c',770,630],['r',640,0,240]] },
   { s: [[0,690,300,30],[490,640,300,80],[980,690,300,30],P(300,570,110),P(870,570,110),P(580,520,120)],
     o: [['r',395,100,300],['r',885,100,300],['c',610,460]] },
@@ -39,7 +39,7 @@ const CARDS = [
   ['Tí hon', 'Người nhỏ lại, -15 máu', s => { s.r *= 0.75; s.hp -= 15; }],
 ];
 
-const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:630, jumps:1, bounce:0,
+const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:660, jumps:1, bounce:0,
   count:1, size:5, bspeed:1100, steal:0, regen:0, dashCd:1.2, grav:600, r:18 });
 
 const rooms = new Map();
@@ -88,7 +88,7 @@ function update(room) {
 
   room.objs.forEach(o => {
     const push = room.p.reduce((sum, p) => {
-      const r = p.s.r + 4, k = p.input;
+      const r = p.s.r + 10, k = p.input;
       if (!hitRect(p.x, p.y, r, [o.x, o.y, o.w, o.h]) || p.y < o.y) return sum;
       return sum + (k.right && p.x < o.x ? 1 : 0) - (k.left && p.x > o.x + o.w ? 1 : 0);
     }, 0);
@@ -100,8 +100,8 @@ function update(room) {
       o.y = o.ay + Math.cos(o.q) * o.len - o.h / 2;
       return;
     }
-    if (push) o.vx = push * 130;
-    o.vx *= 0.93; o.vy += 1500 * DT;
+    if (push) o.vx = push * 270;
+    o.vx *= 0.97; o.vy += 1500 * DT;
     const hit = b => !b[4] && o.x < b[0] + b[2] && o.x + o.w > b[0] && o.y < b[1] + b[3] && o.y + o.h > b[1];
     const ox = o.x;
     o.x = Math.max(0, Math.min(W - o.w, o.x + o.vx * DT));
@@ -147,7 +147,7 @@ function update(room) {
       const obj = room.objs.find(o => hitRect(b.x, b.y, b.r, [o.x, o.y, o.w, o.h]));
       if (obj) {
         if (obj.len) obj.spin += b.vx * owner.s.dmg * 0.00006;
-        else { obj.vx += b.vx * owner.s.dmg * 0.01; obj.vy -= 60; }
+        else { obj.vx += b.vx * owner.s.dmg * 0.025; obj.vy -= 60; }
         return false;
       }
       const wall = map.find(m => hitRect(b.x, b.y, b.r, m));
@@ -193,7 +193,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 8 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 9 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
