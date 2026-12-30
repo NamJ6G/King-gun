@@ -168,7 +168,7 @@ function startRound(room) {
   room.wait = 0.8;
   room.round = (room.round || 0) + 1;
   room.p.forEach((p, i) => Object.assign(p, { x: i ? 1200 : 80, y: 650, vx: 0, vy: 0,
-    health: p.s.hp + (p.s.perfect || 0), ammo: p.s.ammo, reloadT: 0, burst: 0, blockT: 0, blk: 0, mute: 0, slowT: 0, stunT: 0, poisonT: 0, pending: 0, tempT: 0, tempHp: 0, tasteT: 0, sawT: 0, still: 0, echoT: 0, bombT: 0, lives: p.s.revive || 0, power: false, shot: 0, inv: 0, left: p.s.jumps, held: false }));
+    health: p.s.hp + (p.s.perfect || 0), ammo: p.s.ammo, reloadT: 0, burst: 0, blockT: 0, blk: 0, mute: 0, slowT: 0, stunT: 0, poisonT: 0, pending: 0, tempT: 0, tempHp: 0, tasteT: 0, sawT: 0, still: 0, echoT: 0, bombT: 0, lives: p.s.revive || 0, power: false, shot: 0, hurtT: 0, inv: 0, left: p.s.jumps, held: false }));
   all(room, { t: 'round', map: MAPS[room.map].s, n: room.round });
 }
 
@@ -210,14 +210,16 @@ function update(room) {
         if (Math.abs(o.spin) < 0.8 && hitRect(p.x, p.y, p.s.r + 10, [o.x, o.y, o.w, o.h]))
           o.spin = p.x < o.x + o.w / 2 ? 1.6 : -1.6;
       o.spin -= 1500 / o.len * Math.sin(o.q) * DT;
-      o.spin *= 0.995;
+      o.spin *= 0.98;
       o.q = Math.max(-1.3, Math.min(1.3, o.q + o.spin * DT));
       o.x = o.ax + Math.sin(o.q) * o.len - o.w / 2;
       o.y = o.ay + Math.cos(o.q) * o.len - o.h / 2;
       return;
     }
-    if (push) o.vx = push * 270;
-    o.vx *= 0.97; o.vy += 1500 * DT;
+    const i = room.objs.indexOf(o);
+    const pushed = room.p.find(p => p.input.rd === room.round && p.input.push === i);
+    if (pushed) o.vx = pushed.input.side > 0 ? 270 : -270;
+    if (!pushed) o.vx *= 0.9; o.vy += 1500 * DT;
     const hit = b => !b[4] && o.x < b[0] + b[2] && o.x + o.w > b[0] && o.y < b[1] + b[3] && o.y + o.h > b[1];
     const ox = o.x;
     const solids = map.concat(room.objs.filter(x => x !== o).map(x => [x.x, x.y, x.w, x.h]));
@@ -228,6 +230,15 @@ function update(room) {
     if (floor) { o.y = o.vy > 0 ? floor[1] - o.h : floor[1] + floor[3]; o.vy = 0; }
   });
 
+  room.objs.forEach((a, i) => room.objs.slice(i + 1).forEach(b => {
+    const px = Math.min(a.x + a.w - b.x, b.x + b.w - a.x), py = Math.min(a.y + a.h - b.y, b.y + b.h - a.y);
+    if (px <= 0 || py <= 0) return;
+    const [m, other] = b.len ? [a, b] : [b, a];
+    if (m.len) { a.spin *= -0.5; b.spin *= -0.5; return; }
+    if (px < py) { m.x += m.x < other.x ? -px : px; m.vx = 0; }
+    else { m.y += m.y < other.y ? -py : py; m.vy = 0; }
+  }));
+
   room.p.forEach((p, i) => {
     const s = p.s, k = p.input, e = room.p[1 - i], d = far(p, e);
     for (const key of ['shot', 'inv', 'blk', 'blockT', 'mute', 'slowT', 'stunT', 'tasteT']) p[key] -= DT;
@@ -235,8 +246,13 @@ function update(room) {
       p.x = Math.max(s.r, Math.min(W - s.r, k.x));
       p.y = k.y;
     }
-    if (p.y > H) { p.health = 0; p.lives = 0; }
-    for (const b of map) if (b[4] === 2 && p.inv <= 0 && far(p, { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 }) < s.r + b[2] / 2) p.health -= 120 * DT;
+    p.hurtT -= DT;
+    if (p.y > H && p.hurtT <= 0) { p.hurtT = 0.7; p.health -= s.hp * 0.3; send(p.ws, { t: 'push', vx: 0, vy: -1300 }); }
+    for (const b of map) {
+      if (b[4] !== 2 || p.hurtT > 0) continue;
+      const c = { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 };
+      if (far(p, c) < s.r + b[2] / 2 + 4) { p.hurtT = 0.5; p.health -= s.hp * 0.2; shove(p, c, 850); }
+    }
     p.angle = Math.atan2(k.my - p.y, k.mx - p.x) || 0;
 
     if (k.block && p.blockT <= 0 && p.mute <= 0 && p.stunT <= 0) {
@@ -371,7 +387,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 15 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 16 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];

@@ -32,7 +32,7 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 15</div>
+    <div>Bản 16</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, chuột trái bắn, chuột phải hoặc E chặn đòn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -162,9 +162,10 @@ function step() {
   boxes.forEach((b, i) => {
     const t = state.o[i], far = Math.abs(t[0] - b[0]) > 150;
     b.hold = (b.hold || 0) - 1;
-    if (far || b.hold <= 0) b[0] += (t[0] - b[0]) * (far ? 1 : 0.3);
+    if (far || b.hold <= 0) b[0] += (t[0] - b[0]) * (far ? 1 : 0.12);
     b[1] += (t[1] - b[1]) * 0.5;
   });
+  input.push = -1;
   for (const b of boxes) {
     const [x, y, w, hh, ax] = b;
     const px = Math.min(my.x + r - x, x + w - my.x + r), py = Math.min(my.y + r - y, y + hh - my.y + r);
@@ -172,7 +173,10 @@ function step() {
     if (px < py) {
       const side = my.x < x + w / 2 ? 1 : -1;
       // đẩy thùng ngay trên máy mình, không chờ máy chủ
-      if (ax == null && dir === side) { b[0] += side * 270 * dt; b.hold = 25; my.x -= side * Math.max(0, px - 270 * dt); }
+      const nx = b[0] + side * 270 * dt;
+      const blocked = boxes.some(o => o !== b && nx < o[0] + o[2] && nx + w > o[0] && y < o[1] + o[3] && y + hh > o[1])
+        || map.some(o => !o[4] && nx < o[0] + o[2] && nx + w > o[0] && y < o[1] + o[3] && y + hh > o[1]);
+      if (ax == null && dir === side && !blocked) { b[0] = nx; b.hold = 30; input.push = boxes.indexOf(b); input.side = side; my.x -= side * Math.max(0, px - 270 * dt); }
       else my.x -= side * px;
     }
     else if (my.y < y + hh / 2) { my.y -= py; my.vy = 0; my.left = s.jn; ground = true; }
@@ -331,7 +335,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 15, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 16, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>
