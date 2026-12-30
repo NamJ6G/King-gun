@@ -9,13 +9,13 @@ const W = 1280, H = 720, DT = 1 / 60, WIN = 5;
 // s: bục [x, y, rộng, cao, 1 nếu là gai]; o: ['c', x, y] thùng đẩy, ['r', xTreo, yTreo, dàiDây] thùng treo
 const G = [0,690,1280,30], P = (x, y, w = 170) => [x,y,w,18];
 const MAPS = [
-  { s: [[0,690,500,30],[780,690,500,30],P(555,590),P(230,590),P(880,590),P(380,490),P(730,490),P(555,390)],
+  { s: [[0,690,500,30],[780,690,500,30],P(555,590),P(250,590),P(860,590),P(40,490,130),P(1110,490,130)],
     o: [['c',120,630],['c',1100,630],['r',640,0,260]] },
-  { s: [G,P(150,590,220),P(910,590,220),P(400,490,480),P(200,390),P(910,390)],
-    o: [['c',450,630],['c',770,630],['r',640,0,300]] },
-  { s: [[0,690,300,30],[490,640,300,80],[980,690,300,30],P(300,570,110),P(870,570,110),P(550,520,180)],
+  { s: [G,P(150,590,220),P(910,590,220),P(470,490,340),P(200,390),P(910,390)],
+    o: [['c',450,630],['c',770,630],['r',640,0,240]] },
+  { s: [[0,690,300,30],[490,640,300,80],[980,690,300,30],P(300,570,110),P(870,570,110),P(580,520,120)],
     o: [['r',395,100,300],['r',885,100,300],['c',610,460]] },
-  { s: [G,[380,678,140,12,1],[760,678,140,12,1],P(360,590),P(750,590),P(550,490,180),P(150,490),P(960,490)],
+  { s: [G,[420,678,120,12,1],[740,678,120,12,1],P(360,590),P(750,590),P(110,490),P(1000,490)],
     o: [['c',180,630],['c',1040,630],['r',450,100,270],['r',830,100,270]] },
 ];
 
@@ -39,7 +39,7 @@ const CARDS = [
   ['Tí hon', 'Người nhỏ lại, -15 máu', s => { s.r *= 0.75; s.hp -= 15; }],
 ];
 
-const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:600, jumps:1, bounce:0,
+const base = () => ({ hp:100, dmg:18, cd:0.4, speed:260, jump:630, jumps:1, bounce:0,
   count:1, size:5, bspeed:1100, steal:0, regen:0, dashCd:1.2, grav:600, r:18 });
 
 const rooms = new Map();
@@ -122,7 +122,7 @@ function update(room) {
       p.x = Math.max(s.r, Math.min(W - s.r, k.x));
       p.y = k.y;
     }
-    if (p.y > H + 50) p.health = 0;
+    if (p.y > H) p.health = 0;
     for (const b of map) if (b[4] && p.inv <= 0 && hitRect(p.x, p.y, s.r, b)) p.health -= 60 * DT;
 
     p.angle = Math.atan2(k.my - p.y, k.mx - p.x);
@@ -193,7 +193,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 7 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 8 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];

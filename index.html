@@ -32,7 +32,7 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 7</div>
+    <div>Bản 8</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, Shift lướt né, chuột ngắm và bắn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -65,7 +65,11 @@ $('join').onclick = () => {
   if (ws) ws.close();
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   ws.onopen = () => send({ t:'join', room:$('code').value.trim() || '1' });
-  ws.onclose = () => $('msg').textContent = 'Mất kết nối. Bấm "Vào phòng" để thử lại.';
+  ws.onclose = () => {
+    live = false; state = null; map = []; sv = 0;
+    $('cards').replaceChildren(); $('wait').hidden = true; $('menu').hidden = false;
+    $('msg').textContent = 'Mất kết nối. Bấm "Vào phòng" để thử lại.';
+  };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'you') me = m.id;
@@ -139,22 +143,25 @@ function step() {
   if (input.jump && !my.held && my.left > 0) { my.vy = -s.jp; my.left--; }
   my.held = input.jump;
   my.vy += 1500 * dt;
+  let ground = false;
   const hit = ([a, b, w, h]) => my.x + r > a && my.x - r < a + w && my.y + r > b && my.y - r < b + h;
   my.x = Math.max(r, Math.min(1280 - r, my.x + my.vx * dt));
   for (const p of map) if (!p[4] && hit(p)) my.x = my.vx > 0 ? p[0] - r : p[0] + p[2] + r;
   my.y = Math.min(900, my.y + my.vy * dt);
   for (const p of map) {
     if (p[4] || !hit(p)) continue;
-    if (my.vy > 0) { my.y = p[1] - r; my.left = s.jn; } else my.y = p[1] + p[3] + r;
+    if (my.vy > 0) { my.y = p[1] - r; my.left = s.jn; ground = true; } else my.y = p[1] + p[3] + r;
     my.vy = 0;
   }
   for (const [x, y, w, hh] of state.o) {
     const px = Math.min(my.x + r - x, x + w - my.x + r), py = Math.min(my.y + r - y, y + hh - my.y + r);
     if (px <= 0 || py <= 0) continue;
     if (px < py) my.x += my.x < x + w / 2 ? -px : px;
-    else if (my.y < y + hh / 2) { my.y -= py; my.vy = 0; my.left = s.jn; }
+    else if (my.y < y + hh / 2) { my.y -= py; my.vy = 0; my.left = s.jn; ground = true; }
     else { my.y += py; my.vy = 0; }
   }
+  // đã rời mặt đất thì mất lượt nhảy đầu
+  if (!ground) my.left = Math.min(my.left, s.jn - 1);
   input.x = my.x; input.y = my.y;
   if (++ticks % 2 === 0) send(input);
 }
@@ -285,7 +292,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#14122a'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 7, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 8, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>
