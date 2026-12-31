@@ -176,7 +176,7 @@ function startRound(room) {
   room.zones = [];
   room.objs = MAPS[room.map].o.map(([k, x, y, len]) => k === 'c'
     ? { x, y, w: 60, h: 60, vx: 0, vy: 0 }
-    : { ax: x, ay: y, len, q: 0, spin: 0, w: 80, h: 50, x: x - 40, y: y + len - 25 });
+    : { ax: x, ay: y, len, q: x < W / 2 ? -0.35 : 0.35, spin: 0, w: 80, h: 50, x: x - 40, y: y + len - 25 });
   room.phase = 'play';
   room.wait = 0.8;
   room.round = (room.round || 0) + 1;
@@ -219,14 +219,14 @@ function update(room) {
     }, 0);
     if (o.len) {
       for (const p of room.p) {
-        if (!hitRect(p.x, p.y, p.s.r, [o.x, o.y, o.w, o.h])) { p.touch = p.touch === o ? null : p.touch; continue; }
+        if (!hitRect(p.x, p.y, p.s.r + 10, [o.x, o.y, o.w, o.h])) { p.touch = p.touch === o ? null : p.touch; continue; }
         const side = p.x < o.x + o.w / 2 ? 1 : -1, k = p.input;
         if (p.touch !== o && o.spin * side < 0) o.spin *= -0.4;
-        if ((side > 0 ? k.right : k.left) && o.spin * side < 0.9) o.spin += side * 4 * DT;
+        if ((side > 0 ? k.right : k.left || k.jump) && o.spin * side < 1.4) o.spin = side * 1.4;
         p.touch = o;
       }
       o.spin -= 1500 / o.len * Math.sin(o.q) * DT;
-      o.spin *= 0.993;
+      o.spin *= 0.998;
       o.q = Math.max(-1.3, Math.min(1.3, o.q + o.spin * DT));
       o.x = o.ax + Math.sin(o.q) * o.len - o.w / 2;
       o.y = o.ay + Math.cos(o.q) * o.len - o.h / 2;
@@ -344,7 +344,7 @@ function update(room) {
       b.x += b.vx * DT / 4; b.y += b.vy * DT / 4;
       const obj = !(s.pierce && b.age < 0.3) && room.objs.find(o => hitRect(b.x, b.y, b.r, [o.x, o.y, o.w, o.h]));
       if (obj) {
-        if (obj.len) obj.spin += b.vx * b.dmg * 0.000015;
+        if (obj.len) obj.spin += b.vx * b.dmg * 0.000025;
         else obj.vx += b.vx * b.dmg * 0.004;
         return end();
       }
@@ -413,7 +413,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 18 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 19 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];

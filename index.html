@@ -41,6 +41,12 @@
   .card b { font-size:clamp(12px,1.7vw,19px) }
   .card span { font-size:clamp(10px,1.2vw,14px) }
   .card small { font-size:clamp(9px,1.1vw,13px) }
+  html, body { height:100%; margin:0; overflow:hidden }
+  body { display:flex; align-items:center; justify-content:center }
+  #stage { width:min(100vw, 177.78vh); max-width:none; margin:0; border-radius:0; box-shadow:none }
+  canvas { border-radius:0 }
+  #msg { position:fixed; top:4%; left:0; right:0; z-index:5; pointer-events:none; text-shadow:0 2px 4px #000 }
+  #back { position:fixed; left:10px; bottom:10px; z-index:6; opacity:.6; font-size:13px; padding:5px 12px }
 </style>
 <div id="msg">Nhập mã phòng để bắt đầu</div>
 <div id="stage">
@@ -49,8 +55,7 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i><i></i><i></i></div><p>Đối thủ đang chọn 1 trong 5 thẻ...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <p class="sub">Đấu súng 2 người, thua thì mạnh lên</p>
-    <div>Bản 18</div>
+    <div>Bản 19</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, chuột trái bắn, chuột phải hoặc E chặn đòn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -78,6 +83,7 @@ function beep(from, to, time, type = 'square', vol = 0.06) {
 const send = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
 
 $('join').onclick = () => {
+  document.documentElement.requestFullscreen?.().catch(() => {});
   audio = audio || new AudioContext();
   audio.resume();
   if (ws) ws.close();
@@ -359,7 +365,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 18, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 19, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>
