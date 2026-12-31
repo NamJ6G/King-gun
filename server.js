@@ -176,7 +176,7 @@ function startRound(room) {
   room.zones = [];
   room.objs = MAPS[room.map].o.map(([k, x, y, len]) => k === 'c'
     ? { x, y, w: 60, h: 60, vx: 0, vy: 0 }
-    : { ax: x, ay: y, len, q: x < W / 2 ? -0.35 : 0.35, spin: 0, w: 80, h: 50, x: x - 40, y: y + len - 25 });
+    : { ax: x, ay: y, len, q: x < W / 2 ? -0.35 : 0.35, spin: 0, w: 80, h: 80, x: x - 40, y: y + len - 40 });
   room.phase = 'play';
   room.wait = 0.8;
   room.round = (room.round || 0) + 1;
@@ -413,7 +413,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 19 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 20 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
