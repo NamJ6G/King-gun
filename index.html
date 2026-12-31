@@ -24,6 +24,8 @@
   #cards button.card:hover { transform:translateY(-12px) scale(1.04) }
   .card b { font-size:clamp(15px,2.6vw,26px); color:#c2452f }
   .card span { font-size:clamp(12px,1.8vw,17px); font-weight:normal }
+  #cards button.card { gap:6px }
+  .card small { font-size:clamp(11px,1.5vw,15px) }
 </style>
 <div id="msg">Nhập mã phòng để bắt đầu</div>
 <div id="stage">
@@ -32,7 +34,7 @@
   <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 16</div>
+    <div>Bản 17</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, chuột trái bắn, chuột phải hoặc E chặn đòn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -109,11 +111,15 @@ $('join').onclick = () => {
     }
     if (m.t === 'pick') {
       $('msg').textContent = 'Bạn thua vòng này. Chọn 1 thẻ:';
-      $('cards').replaceChildren(...m.cards.map(([name, desc], i) => {
+      $('cards').replaceChildren(...m.cards.map(([name, desc, lines], i) => {
         const b = document.createElement('button');
         const title = document.createElement('b'), info = document.createElement('span');
         title.textContent = name; info.textContent = desc;
         b.className = 'card'; b.append(title, info);
+        for (const [text, good] of lines) {
+          const li = document.createElement('small');
+          li.textContent = text; li.style.color = good ? '#187a2f' : '#b3261e'; b.append(li);
+        }
         b.onclick = () => send({ t:'pick', i });
         return b;
       }));
@@ -285,9 +291,9 @@ function draw(now = 0) {
       const d = off.get(id) || [0, 0];
       x += vx * ahead + d[0]; y += vy * ahead + d[1];
       d[0] *= 0.88; d[1] *= 0.88;
-      g.shadowColor = colors[o]; g.shadowBlur = 14; g.strokeStyle = colors[o]; g.lineWidth = r * 1.8; g.lineCap = 'round';
+      g.strokeStyle = colors[o]; g.lineWidth = r * 1.8; g.lineCap = 'round';
       g.beginPath(); g.moveTo(x, y); g.lineTo(x - vx * 0.045, y - vy * 0.045); g.stroke();
-      circle(x, y, r, '#fff6c0'); g.shadowBlur = 0;
+      circle(x, y, r, '#fff6c0');
     });
     state.p.forEach((t, i) => {
       const s = shown[i] || (shown[i] = { x: t.x, y: t.y });
@@ -335,7 +341,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 16, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 17, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>

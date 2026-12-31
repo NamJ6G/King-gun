@@ -94,6 +94,18 @@ Lên dây cót|Nhanh, mạnh, bắn chậm|bspeed*:2 dmg*:1.6 cd*:2 reload:0.5`.
 const apply = (s, mods) => mods.forEach(([k, v]) => k.endsWith('*')
   ? s[k.slice(0, -1)] *= +v : s[k] = (s[k] || 0) + +v);
 
+const LABEL = { dmg:'sát thương', hp:'máu', cd:'thời gian giữa 2 phát', reload:'thời gian nạp',
+  bspeed:'tốc độ đạn', blockCd:'thời gian hồi chặn', ammo:'đạn trong băng', count:'viên mỗi phát', bounce:'lần nảy' };
+// [dòng chữ, có lợi hay không]
+const stats = mods => mods.flatMap(([key, v]) => {
+  const mul = key.endsWith('*'), k = mul ? key.slice(0, -1) : key;
+  if (!LABEL[k]) return [];
+  const n = mul ? Math.round((v - 1) * 100) : +v;
+  const unit = mul ? '%' : k === 'reload' || k === 'blockCd' ? (k === 'reload' ? ' giây' : '') : '';
+  const value = !mul && k === 'blockCd' ? Math.round(v * 100) / 100 + ' giây' : n + unit;
+  return [[(n > 0 ? '+' : '') + value + ' ' + LABEL[k], ['cd', 'reload', 'blockCd'].includes(k) ? n < 0 : n > 0]];
+});
+
 const base = () => ({ hp:100, dmg:55, cd:0.3, speed:260, jump:660, jumps:1, bounce:0, count:1,
   burst:0, spread:0.1, size:5, bspeed:1100, steal:0, blockCd:4, ammo:3, reload:2, grav:600, r:18 });
 
@@ -154,7 +166,8 @@ function block(room, i) {
 }
 
 const rooms = new Map();
-const send = (ws, m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+const send = (ws, m) => ws && ws.readyState === 1 && !(m.t === 'state' && ws.bufferedAmount > 4000)
+  && ws.send(JSON.stringify(m, (k, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v));
 const all = (room, m) => room.p.forEach(p => p && send(p.ws, m));
 
 function startRound(room) {
@@ -187,7 +200,7 @@ function endRound(room, win) {
   room.phase = 'pick';
   room.loser = loser;
   room.offer = [...CARDS.keys()].sort(() => Math.random() - 0.5).slice(0, 3);
-  send(room.p[loser].ws, { t: 'pick', cards: room.offer.map(i => CARDS[i].slice(0, 2)) });
+  send(room.p[loser].ws, { t: 'pick', cards: room.offer.map(i => [CARDS[i][0], CARDS[i][1], stats(CARDS[i][2])]) });
   send(winner.ws, { t: 'msg', text: 'Bạn thắng vòng này. Đối thủ đang chọn thẻ...' });
 }
 
@@ -387,7 +400,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 16 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 17 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
