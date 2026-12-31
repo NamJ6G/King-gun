@@ -17,6 +17,14 @@ const MAPS = [
     o: [['c',545,560],['c',675,560]] },
   { s: [[0,670,300,60],[980,670,300,60],[390,600,70,200],[820,600,70,200],[540,540,200,200],[240,500,110,30],[930,500,110,30],[450,410,100,30],[730,410,100,30],saw(345,700,40),saw(935,700,40)],
     o: [['r',640,60,270]] },
+  { s: [[0,670,220,60],[1060,670,220,60],[300,620,90,30],[890,620,90,30],[470,570,90,30],[720,570,90,30],[590,480,100,100]],
+    o: [['r',640,80,250]] },
+  { s: [[0,670,300,60],[980,670,300,60],[330,570,60,200],[890,570,60,200],[440,500,400,40],[180,470,90,30],[1010,470,90,30],saw(640,690,50)],
+    o: [['c',500,440],['c',720,440]] },
+  { s: [[0,670,260,60],[1020,670,260,60],[590,420,100,250],[490,510,300,50],[300,590,100,40],[880,590,100,40],[150,490,120,30],[1010,490,120,30]],
+    o: [['r',390,80,250],['r',890,80,250]] },
+  { s: [[0,670,240,60],[1040,670,240,60],[320,580,130,30],[830,580,130,30],[560,620,160,110],[540,470,200,30],saw(640,200,55)],
+    o: [['r',270,60,270],['r',1010,60,270]] },
 ];
 
 // [tên, mô tả, chỉ số]; khóa có dấu * là nhân, còn lại là cộng
@@ -176,7 +184,7 @@ function startRound(room) {
   room.zones = [];
   room.objs = MAPS[room.map].o.map(([k, x, y, len]) => k === 'c'
     ? { x, y, w: 60, h: 60, vx: 0, vy: 0 }
-    : { ax: x, ay: y, len, q: x < W / 2 ? -0.35 : 0.35, spin: 0, w: 80, h: 80, x: x - 40, y: y + len - 40 });
+    : { ax: x, ay: y, len, q: x < W / 2 ? -0.15 : 0.15, spin: 0, w: 80, h: 80, x: x - 40, y: y + len - 40 });
   room.phase = 'play';
   room.wait = 0.8;
   room.round = (room.round || 0) + 1;
@@ -222,11 +230,12 @@ function update(room) {
         if (!hitRect(p.x, p.y, p.s.r + 10, [o.x, o.y, o.w, o.h])) { p.touch = p.touch === o ? null : p.touch; continue; }
         const side = p.x < o.x + o.w / 2 ? 1 : -1, k = p.input;
         if (p.touch !== o && o.spin * side < 0) o.spin *= -0.4;
-        if ((side > 0 ? k.right : k.left || k.jump) && o.spin * side < 1.4) o.spin = side * 1.4;
+        if (p.touch !== o && (side > 0 ? k.right : k.left || k.jump) && o.spin * side < 0.4) o.spin = side * 0.4;
+        if ((side > 0 ? k.right : k.left) && o.spin * side < 0.6) o.spin += side * DT;
         p.touch = o;
       }
       o.spin -= 1500 / o.len * Math.sin(o.q) * DT;
-      o.spin *= 0.998;
+      o.spin *= 0.992;
       o.q = Math.max(-1.3, Math.min(1.3, o.q + o.spin * DT));
       o.x = o.ax + Math.sin(o.q) * o.len - o.w / 2;
       o.y = o.ay + Math.cos(o.q) * o.len - o.h / 2;
@@ -344,7 +353,7 @@ function update(room) {
       b.x += b.vx * DT / 4; b.y += b.vy * DT / 4;
       const obj = !(s.pierce && b.age < 0.3) && room.objs.find(o => hitRect(b.x, b.y, b.r, [o.x, o.y, o.w, o.h]));
       if (obj) {
-        if (obj.len) obj.spin += b.vx * b.dmg * 0.000025;
+        if (obj.len) obj.spin += b.vx * b.dmg * 0.000008;
         else obj.vx += b.vx * b.dmg * 0.004;
         return end();
       }
@@ -413,7 +422,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 20 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 22 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
