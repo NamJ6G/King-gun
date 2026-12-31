@@ -26,15 +26,31 @@
   .card span { font-size:clamp(12px,1.8vw,17px); font-weight:normal }
   #cards button.card { gap:6px }
   .card small { font-size:clamp(11px,1.5vw,15px) }
+  body { background:radial-gradient(circle at 50% 0, #2b2250, #07060e 70%) fixed; min-height:100vh }
+  #stage { box-shadow:0 0 0 3px #3b3560, 0 18px 50px #000a; border-radius:14px }
+  #msg { padding:5px; font-weight:bold; letter-spacing:.5px }
+  #menu { background:linear-gradient(160deg, #241c48f2, #0b0a14f2); gap:6px }
+  h1 { font:900 clamp(34px,8vw,88px) Impact,"Arial Black",sans-serif; letter-spacing:6px; color:#fff; text-shadow:4px 4px #e0567a, 8px 8px #4aa8d8 }
+  .sub { margin:0 0 10px; color:#b9b2e0 }
+  input { background:#14122a; color:#fff; border-color:#6a5fb0; text-align:center }
+  button { border-radius:999px; transition:transform .1s, filter .1s }
+  button:hover { transform:translateY(-2px); filter:brightness(1.1) }
+  details { background:#ffffff14; padding:8px 14px; border-radius:10px }
+  #cards { gap:1.2% }
+  #cards button.card { width:18%; min-height:62%; padding:6px; border-radius:14px; background:linear-gradient(#fff, #e9dfc8); overflow:hidden }
+  .card b { font-size:clamp(12px,1.7vw,19px) }
+  .card span { font-size:clamp(10px,1.2vw,14px) }
+  .card small { font-size:clamp(9px,1.1vw,13px) }
 </style>
 <div id="msg">Nhập mã phòng để bắt đầu</div>
 <div id="stage">
   <canvas id="c" width="1280" height="720"></canvas>
   <div id="cards"></div>
-  <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i></div><p>Đối thủ đang chọn thẻ nâng cấp...</p></div>
+  <div id="wait" hidden><h2>Bạn thắng vòng này!</h2><div class="deck"><i></i><i></i><i></i><i></i><i></i></div><p>Đối thủ đang chọn 1 trong 5 thẻ...</p></div>
   <div id="menu">
     <h1>KING GUN</h1>
-    <div>Bản 17</div>
+    <p class="sub">Đấu súng 2 người, thua thì mạnh lên</p>
+    <div>Bản 18</div>
     <div><input id="code" placeholder="Mã phòng" maxlength="12"><button id="join">Vào phòng</button></div>
     <div><button id="rand">Tạo mã ngẫu nhiên</button><button id="mute">Âm thanh: bật</button></div>
     <details><summary>Cách chơi</summary>A/D đi, W hoặc Space nhảy, chuột trái bắn, chuột phải hoặc E chặn đòn.<br>Thua vòng được chọn thẻ. Thắng 5 vòng là thắng trận.</details>
@@ -172,6 +188,8 @@ function step() {
     b[1] += (t[1] - b[1]) * 0.5;
   });
   input.push = -1;
+  if (my.on && boxes.includes(my.on)) my.x += my.on[0] - my.onX;
+  my.on = null;
   for (const b of boxes) {
     const [x, y, w, hh, ax] = b;
     const px = Math.min(my.x + r - x, x + w - my.x + r), py = Math.min(my.y + r - y, y + hh - my.y + r);
@@ -185,7 +203,7 @@ function step() {
       if (ax == null && dir === side && !blocked) { b[0] = nx; b.hold = 30; input.push = boxes.indexOf(b); input.side = side; my.x -= side * Math.max(0, px - 270 * dt); }
       else my.x -= side * px;
     }
-    else if (my.y < y + hh / 2) { my.y -= py; my.vy = 0; my.left = s.jn; ground = true; }
+    else if (my.y < y + hh / 2) { my.y -= py; my.vy = 0; my.left = s.jn; ground = true; my.on = b; my.onX = b[0]; }
     else { my.y += py; my.vy = 0; }
   }
   // đã rời mặt đất thì mất lượt nhảy đầu
@@ -277,7 +295,7 @@ function draw(now = 0) {
     for (const [x, y, w, hh, ax, ay] of (boxes.length === state.o.length ? boxes : state.o)) {
       if (ax != null) {
         g.strokeStyle = '#d9b27c'; g.lineWidth = 4;
-        g.beginPath(); g.moveTo(x + 8, y); g.lineTo(ax, ay); g.lineTo(x + w - 8, y); g.stroke();
+        g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(ax, ay); g.stroke();
         circle(ax, ay, 7, '#ccc');
       }
       box(x, y, w, hh, 6, '#14122a'); box(x + 3, y + 3, w - 6, hh - 6, 4, '#c58a4b');
@@ -341,7 +359,7 @@ function draw(now = 0) {
   });
   g.restore();
   g.fillStyle = '#bbb'; g.font = 'bold 13px system-ui'; g.textAlign = 'center';
-  g.fillText('Web bản 17, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
+  g.fillText('Web bản 18, máy chủ ' + (sv ? 'bản ' + sv : 'bản cũ') + ', trễ ' + (sv ? ping + ' ms' : '?'), 640, 20);
 }
 draw();
 </script>

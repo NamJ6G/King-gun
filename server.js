@@ -199,7 +199,7 @@ function endRound(room, win) {
   }
   room.phase = 'pick';
   room.loser = loser;
-  room.offer = [...CARDS.keys()].sort(() => Math.random() - 0.5).slice(0, 3);
+  room.offer = [...CARDS.keys()].sort(() => Math.random() - 0.5).slice(0, 5);
   send(room.p[loser].ws, { t: 'pick', cards: room.offer.map(i => [CARDS[i][0], CARDS[i][1], stats(CARDS[i][2])]) });
   send(winner.ws, { t: 'msg', text: 'Bạn thắng vòng này. Đối thủ đang chọn thẻ...' });
 }
@@ -218,12 +218,15 @@ function update(room) {
       return sum + (k.right && p.x < o.x + o.w / 2 ? 1 : 0) - (k.left && p.x > o.x + o.w / 2 ? 1 : 0);
     }, 0);
     if (o.len) {
-      // chạm là văng ngay
-      for (const p of room.p)
-        if (Math.abs(o.spin) < 0.8 && hitRect(p.x, p.y, p.s.r + 10, [o.x, o.y, o.w, o.h]))
-          o.spin = p.x < o.x + o.w / 2 ? 1.6 : -1.6;
+      for (const p of room.p) {
+        if (!hitRect(p.x, p.y, p.s.r, [o.x, o.y, o.w, o.h])) { p.touch = p.touch === o ? null : p.touch; continue; }
+        const side = p.x < o.x + o.w / 2 ? 1 : -1, k = p.input;
+        if (p.touch !== o && o.spin * side < 0) o.spin *= -0.4;
+        if ((side > 0 ? k.right : k.left) && o.spin * side < 0.9) o.spin += side * 4 * DT;
+        p.touch = o;
+      }
       o.spin -= 1500 / o.len * Math.sin(o.q) * DT;
-      o.spin *= 0.98;
+      o.spin *= 0.993;
       o.q = Math.max(-1.3, Math.min(1.3, o.q + o.spin * DT));
       o.x = o.ax + Math.sin(o.q) * o.len - o.w / 2;
       o.y = o.ay + Math.cos(o.q) * o.len - o.h / 2;
@@ -341,8 +344,18 @@ function update(room) {
       b.x += b.vx * DT / 4; b.y += b.vy * DT / 4;
       const obj = !(s.pierce && b.age < 0.3) && room.objs.find(o => hitRect(b.x, b.y, b.r, [o.x, o.y, o.w, o.h]));
       if (obj) {
-        if (obj.len) obj.spin += b.vx * b.dmg * 0.00006;
-        else { obj.vx += b.vx * b.dmg * 0.025; obj.vy -= 60; }
+        if (obj.len) obj.spin += b.vx * b.dmg * 0.000015;
+        else obj.vx += b.vx * b.dmg * 0.004;
+        return end();
+      }
+      for (const o of room.objs) {
+        if (!o.len || b.cutDone) continue;
+        const ex = o.x + o.w / 2, dx = ex - o.ax, dy = o.y - o.ay;
+        const t = Math.max(0, Math.min(1, ((b.x - o.ax) * dx + (b.y - o.ay) * dy) / (dx * dx + dy * dy)));
+        if (Math.hypot(b.x - o.ax - dx * t, b.y - o.ay - dy * t) > b.r + 3) continue;
+        b.cutDone = true;
+        o.hits = (o.hits || 0) + 1;
+        if (o.hits >= 2) { o.vx = o.spin * o.len * Math.cos(o.q); o.vy = 0; o.len = 0; delete o.ax; delete o.ay; }
         return end();
       }
       const wall = !(s.pierce && b.age < 0.3) && map.find(m => hitRect(b.x, b.y, b.r, m));
@@ -400,7 +413,7 @@ new WebSocketServer({ server, maxPayload: 1024 }).on('connection', ws => {
       else send(ws, { t: 'msg', text: 'Đang chờ bạn vào cùng mã phòng...' });
     }
     if (!me) return;
-    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 17 });
+    if (m.t === 'ping') send(ws, { t: 'pong', at: m.at, v: 18 });
     if (m.t === 'input') me.input = m;
     if (m.t === 'pick' && room.phase === 'pick' && room.p[room.loser] === me) {
       const id = room.offer[m.i];
